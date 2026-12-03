@@ -121,9 +121,14 @@
   .vbars .b i { display:block; border-radius:4px 4px 0 0; min-height:1px; } .vbars .b:hover i { filter:brightness(1.25); }
   .vlab { display:flex; gap:2px; font-size:10.5px; color:var(--muted); margin-top:4px; }
   .vlab span { flex:1; text-align:center; overflow:hidden; white-space:nowrap; }
-  .hbars { margin-top:10px; } .hbars .r { display:grid; grid-template-columns:minmax(0,42%) 1fr auto; gap:8px; align-items:center; font-size:12.5px; margin:5px 0; }
+  /* una sola rejilla para todas las filas: las barras comparten escala aunque el texto de la derecha sea largo */
+  .hbars { margin-top:10px; display:grid; grid-template-columns:minmax(0,42%) minmax(24px,1fr) auto; gap:9px 8px; align-items:center; font-size:12.5px; }
+  .hbars .r { display:contents; }
   .hbars .r span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hbars i { display:block; height:9px; border-radius:0 4px 4px 0; }
   .hbars .r span:last-child { color:var(--muted); font-variant-numeric:tabular-nums; }
+  a.lk { color:inherit; text-decoration:none; border-bottom:1px dotted var(--muted); } a.lk:hover { color:var(--acc, #fff); border-bottom-style:solid; }
+  a.b { cursor:pointer; }
+  .chips.durs { margin:0 0 12px; }
   ol.mini { margin:10px 0 0; padding:0; list-style:none; counter-reset:n; font-size:12.5px; }
   ol.mini li { display:flex; gap:10px; padding:5px 0; border-top:1px solid var(--line); counter-increment:n; }
   ol.mini li:first-child { border-top:0; } ol.mini li::before { content:counter(n); color:var(--muted); width:14px; text-align:right; flex:none; }
@@ -635,6 +640,12 @@ const TIPO = {todo: ['Todo', 'dx'], pelis: ['Películas', 'lb'], series: ['Serie
 const tipoOn = k => k === 'todo' || (APPS.dixmax || {pelis: APPS.letterboxd || APPS.anilist, series: APPS.serializd,
   anime: APPS.serializd || APPS.anilist}[k]);
 const TIPOS = () => Object.entries(TIPO).filter(([k]) => tipoOn(k));
+let DUR = 'todas';  // Películas: todas, largos, medios (mediometrajes) o cortos
+const DURS = [['todas', 'Todas'], ['largos', 'Largometrajes'], ['medios', 'Mediometrajes'], ['cortos', 'Cortos']];
+const variante = () => VISTA === 'pelis' && DUR !== 'todas' && ST.duracion && ST.duracion[DUR];  // la de esa duración
+// mapa de un tipo (en Películas, el de la duración elegida) y sus enlaces
+const mapaDe = k => { const v = k === 'pelis' && variante(); return v ? {pelis: v.mapa} : ST.mapa; };
+const urlsDe = k => { const v = k === 'pelis' && variante(); return v ? v.paises_url : ((ST.paises_url || {})[k] || {}); };
 let ST = null, VISTA = 'todo', MAPA_TIPO = 'todo', MAPA_EST = 'vistas', ANIO = null, MUNDO = null, stPoll = null;
 const nfmt = n => Number(n).toLocaleString('es-ES');
 const mezcla = (c, t) => `color-mix(in oklab, var(--${c}) ${Math.round(12 + 88 * t)}%, var(--panel2))`;
@@ -665,7 +676,8 @@ function pintaStats() {
   if (!tipoOn(VISTA)) VISTA = MAPA_TIPO = 'todo';
   $('stSel').innerHTML = TIPOS().map(([k, [t, c]]) =>
     `<button class="${k === VISTA ? 'on' : ''}" style="--c:var(--${c})" onclick="VISTA='${k}';MAPA_TIPO='${k}';pintaStats()">${t}</button>`).join('');
-  const T = VISTA === 'todo' ? null : s.tipos[VISTA], c = TIPO[VISTA][1];
+  if (VISTA !== 'pelis' || !(s.duracion || {})[DUR]) DUR = 'todas';
+  const T = VISTA === 'todo' ? null : variante() ? variante().tipo : s.tipos[VISTA], c = TIPO[VISTA][1];
   const tiles = (xs, col) => `<div class="stiles">` + xs.map(x => `<div class="stile ${x.c || col}"><div class="v">${esc(x.v)}</div><div class="t">${esc(x.t)}</div></div>`).join('') + '</div>';
   let h = '';
   if (!T) {
@@ -678,7 +690,7 @@ function pintaStats() {
           <b>${nom}</b><span>${esc(t.resumen[0].v)} · ${esc((t.resumen.find(x => x.t === 'Horas') || {}).v || '')} h</span><a>ver todo →</a></div>` +
         t.bloques.filter(b => b.dest).map(b => bloque(b, 1)).join('') + '</div>';
     }).join('') + '</div>';
-    let g3 = `<div class="grid3">` + tarjeta('¿De dónde es lo que ves?', 'país principal de producción · ' + AYUDA_MAPA,
+    let g3 = `<div class="grid3">` + tarjeta('¿De dónde es lo que ves?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA,
       `<div class="chips" id="mapaTipos"></div><div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 3);
     const anios = Object.keys(s.anios || {});
     if (anios.length) g3 += tarjeta('Tu año', '', `<div class="chips" id="anioChips"></div><div id="anioBox"></div>`, 3);
@@ -687,12 +699,20 @@ function pintaStats() {
     // selección variada: se van alternando pelis, series, anime y lo general (16 tarjetas)
     const grupos = ['lb', 'sz', 'al', 'dx'].map(c => s.curiosidades.filter(x => x.c === c)), mezcla16 = [];
     for (let i = 0; mezcla16.length < 16 && grupos.some(g => g[i]); i++) grupos.forEach(g => g[i] && mezcla16.length < 16 && mezcla16.push(g[i]));
+    // sagas (todo junto) y franquicias, en una fila: 2/3 + 1/3 (o la que haya, a lo ancho)
+    const sf = [s.sagas, s.franquicias].filter(Boolean);
+    if (sf.length) h += `<div class="grid3">` + sf.map(b => bloque(b, sf.length === 1 ? 3 : b.ancho)).join('') + '</div>';
     h += curiosidades(mezcla16);
   } else {
+    // Películas: elegir duración (los cortos y mediometrajes también son pelis; «Todas» las junta)
+    const ds = s.duracion || {};
+    if (VISTA === 'pelis' && Object.keys(ds).some(k => k !== 'largos'))
+      h += `<div class="chips durs">` + DURS.filter(([k]) => k === 'todas' || ds[k]).map(([k, t]) =>
+        `<span class="chip ${k === DUR ? 'on' : ''}" onclick="DUR='${k}';pintaStats()">${t}<b>${nfmt(k === 'todas' ? Object.values(ds).reduce((a, x) => a + x.n, 0) : ds[k].n)}</b></span>`).join('') + '</div>';
     h += tiles(T.resumen, c);
-    h += `<div class="grid3">` + tarjeta('¿De dónde es?', 'país principal de producción · ' + AYUDA_MAPA, `<div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 2) +
+    h += `<div class="grid3">` + tarjeta('¿De dónde es?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA, `<div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 2) +
       T.bloques.map(b => bloque(b, b.ancho)).join('') + '</div>';
-    h += curiosidades(s.curiosidades.filter(x => x.c === c));
+    if (!variante()) h += curiosidades(s.curiosidades.filter(x => x.c === c));
   }
   h += `<div class="avisos">${(s.avisos || []).map(a => `<div>${esc(a)}</div>`).join('')}
     <div>Con los datos de la revisión del ${esc(s.calculado)} · <a href="#" onclick="recalcular();return false">recalcular</a></div></div>`;
@@ -702,7 +722,7 @@ function pintaStats() {
   if (!T && Object.keys(s.anios || {}).length) pintaAnio();
 }
 function pintaMapaChips() {
-  const m = ST.mapa, n = (k, e) => Object.keys((m[k] || {})[e] || {}).length;
+  const n = (k, e) => Object.keys((mapaDe(k)[k] || {})[e] || {}).length;
   if (!estadosDe(MAPA_TIPO).includes(MAPA_EST)) MAPA_EST = 'vistas';
   if ($('mapaTipos')) $('mapaTipos').innerHTML = TIPOS().map(([k, [t]]) =>
     `<span class="chip ${k === MAPA_TIPO ? 'on' : ''}" onclick="MAPA_TIPO='${k}';pintaMapaChips();pintaMapa()">${t}<b>${n(k, MAPA_EST)}</b></span>`).join('');
@@ -710,17 +730,21 @@ function pintaMapaChips() {
     `<span class="chip ${e === MAPA_EST ? 'on' : ''}" onclick="MAPA_EST='${e}';pintaMapaChips();pintaMapa()">${e === 'vistas' && MAPA_TIPO === 'pelis' ? 'Vistas' : ESTADOS[e]}<b>${n(MAPA_TIPO, e)}</b></span>`).join('');
 }
 
+// enlace a la web que filtra ese dato (core/enlaces_stats.py): Letterboxd para pelis, Serializd para series, AniList para anime
+const lk = (u, t) => u ? `<a class="lk" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t);
 function bloque(b, ancho) {
   let html = '';
   if (b.forma === 'barras') {
     const max = Math.max(...b.datos.map(x => x.n));
-    html = `<div class="hbars">` + b.datos.map(x => `<div class="r" data-tip="${esc(x.k)}: ${esc(x.v || x.n)}${x.e && x.e.length ? '\n' + esc(x.e.join(' · ')) : ''}"><span>${esc(x.k)}</span><i style="width:${100 * x.n / max}%;background:var(--${b.c})"></i><span>${esc(x.v || x.n)}</span></div>`).join('') + '</div>';
+    html = `<div class="hbars">` + b.datos.map(x => `<div class="r" data-tip="${esc(x.k)}: ${esc(x.v || x.n)}${x.e && x.e.length ? '\n' + esc(x.e.join(' · ')) : ''}"><span>${lk(x.u, x.k)}</span><i style="width:${100 * x.n / max}%;background:var(--${b.c})"></i><span>${esc(x.v || x.n)}</span></div>`).join('') + '</div>';
   } else if (b.forma === 'columnas') {
     const max = Math.max(1, ...b.datos.map(d => d[1])), cada = Math.ceil(b.datos.length / 12);
-    html = `<div class="vbars">` + b.datos.map(([k, v]) => `<div class="b" data-tip="${esc(k)}: ${nfmt(v)}"><i style="height:${100 * v / max}%;background:var(--${b.c})"></i></div>`).join('') +
+    html = `<div class="vbars">` + b.datos.map(([k, v, u]) => u
+      ? `<a class="b" href="${esc(u)}" target="_blank" rel="noopener" data-tip="${esc(k)}: ${nfmt(v)}"><i style="height:${100 * v / max}%;background:var(--${b.c})"></i></a>`
+      : `<div class="b" data-tip="${esc(k)}: ${nfmt(v)}"><i style="height:${100 * v / max}%;background:var(--${b.c})"></i></div>`).join('') +
       `</div><div class="vlab">` + b.datos.map(([k], i) => `<span>${i % cada ? '' : esc(k)}</span>`).join('') + '</div>';
   } else {  // lista
-    html = `<ol class="mini">` + b.datos.map(x => `<li${x.d ? ` data-tip="${esc(x.d)}"` : ''}><span>${esc(x.k)}</span><b>${esc(x.v)}</b></li>`).join('') + '</ol>';
+    html = `<ol class="mini">` + b.datos.map(x => `<li${x.d ? ` data-tip="${esc(x.d)}"` : ''}><span>${lk(x.u, x.k)}</span><b>${esc(x.v)}</b></li>`).join('') + '</ol>';
   }
   return tarjeta(b.titulo, b.nota, html, ancho);
 }
@@ -753,7 +777,10 @@ function pintaAnio() {
 
 async function pintaMapa() {
   MUNDO = MUNDO || await (await fetch('/mundo.json')).json();
-  const datos = (ST.mapa[MAPA_TIPO] || {})[MAPA_EST] || {}, c = TIPO[MAPA_TIPO][1];
+  const datos = (mapaDe(MAPA_TIPO)[MAPA_TIPO] || {})[MAPA_EST] || {}, c = TIPO[MAPA_TIPO][1];
+  // pinchar un país: tus pelis de ese país en Letterboxd (en «Todo» y «Películas») o los animes de ese país en AniList
+  const urls = MAPA_TIPO === 'series' ? {} : urlsDe(MAPA_TIPO === 'anime' ? 'anime' : 'pelis');
+  const web = MAPA_TIPO === 'anime' ? 'AniList' : 'Letterboxd', TACTIL = matchMedia('(pointer:coarse)').matches;
   const max = Math.max(1, ...Object.values(datos).map(p => p.n)), L = Math.log1p(max);
   const color = n => mezcla(c, 0.15 + 0.85 * Math.log1p(n) / L);
   const NS = 'http://www.w3.org/2000/svg', sv = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -762,8 +789,10 @@ async function pintaMapa() {
   const puntos = [];
   for (const m of MUNDO.paises) {
     const d = datos[m.c];
-    const np = nombrePais(m.c, m.n), tip = d ? `${np}: ${d.n} título${d.n > 1 ? 's' : ''}\n${d.top.join(' · ')}` : `${np}: nada`;
-    if (m.d) { const p = sv('path', {d: m.d, fill: d ? color(d.n) : 'var(--panel2)', 'vector-effect': 'non-scaling-stroke'}); p.dataset.tip = tip; g.append(p); }
+    const u = d && urls[m.c];
+    const np = nombrePais(m.c, m.n), tip = (d ? `${np}: ${d.n} título${d.n > 1 ? 's' : ''}\n${d.top.join(' · ')}` : `${np}: nada`) +
+      (u ? `\n↗ ${TACTIL ? 'vuelve a tocar' : 'clic'} para verlo en ${web}` : '');
+    if (m.d) { const p = sv('path', {d: m.d, fill: d ? color(d.n) : 'var(--panel2)', 'vector-effect': 'non-scaling-stroke'}); p.dataset.tip = tip; if (u) { p.dataset.u = u; p.style.cursor = 'pointer'; } g.append(p); }
     let pt = m.p;
     if (!pt && d && m.d) {  // países diminutos en el mapa (Hong Kong…): un punto encima para que se vean
       const n = m.d.match(/-?\d+\.?\d*/g).map(Number), xs = n.filter((_, i) => !(i % 2)), ys = n.filter((_, i) => i % 2);
@@ -773,7 +802,7 @@ async function pintaMapa() {
     if (pt && (d || !m.d)) {
       const r = d ? 3.2 : 1.4, ci = sv('circle', {cx: pt[0], cy: pt[1], r, fill: d ? color(d.n) : '#3a444e', 'vector-effect': 'non-scaling-stroke'});
       if (d) ci.classList.add('con');  // borde negro: que no se confunda con el país de al lado (Hong Kong/China)
-      ci.dataset.r = r; ci.dataset.tip = tip; puntos.push(ci); g.append(ci);
+      ci.dataset.r = r; ci.dataset.tip = tip; if (u) ci.dataset.u = u; puntos.push(ci); g.append(ci);
     }
   }
   let vb = {...base};
@@ -783,11 +812,13 @@ async function pintaMapa() {
   const zoom = (f, cx = .5, cy = .5) => { const nw = vb.w / f, nh = vb.h / f; vb = {x: vb.x + (vb.w - nw) * cx, y: vb.y + (vb.h - nh) * cy, w: nw, h: nh}; limitar(); aplicar(); };
   g.addEventListener('wheel', ev => { ev.preventDefault(); const r = g.getBoundingClientRect(); zoom(ev.deltaY < 0 ? 1.25 : 0.8, (ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height); }, {passive: false});
   let arr = null, pel = null;
+  let ini = null, elegido = null;
   const dedos = new Map();  // dos dedos: pellizco para hacer zoom (móvil)
   const dist = () => { const [a, b] = [...dedos.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   g.addEventListener('pointerdown', ev => {
     dedos.set(ev.pointerId, {x: ev.clientX, y: ev.clientY}); g.setPointerCapture(ev.pointerId);
     if (dedos.size === 2) { arr = null; pel = {d: dist()}; return; }
+    ini = {x: ev.clientX, y: ev.clientY, t: ev.target};
     arr = {x: ev.clientX, y: ev.clientY, vb: {...vb}}; g.style.cursor = 'grabbing'; });
   g.addEventListener('pointermove', ev => {
     if (dedos.has(ev.pointerId)) dedos.set(ev.pointerId, {x: ev.clientX, y: ev.clientY});
@@ -799,6 +830,15 @@ async function pintaMapa() {
     if (!arr) return;
     vb.x = arr.vb.x - (ev.clientX - arr.x) * vb.w / r.width; vb.y = arr.vb.y - (ev.clientY - arr.y) * vb.h / r.height; limitar(); aplicar(); });
   const soltar = ev => { dedos.delete(ev.pointerId); if (dedos.size < 2) pel = null; arr = null; g.style.cursor = 'grab'; };
+  // clic sin arrastrar en un país con enlace: se abre (en el móvil el primer toque enseña el país y el segundo lo abre)
+  g.addEventListener('pointerup', ev => {
+    const t = ini && ini.t, quieto = ini && !pel && Math.hypot(ev.clientX - ini.x, ev.clientY - ini.y) < 6;
+    ini = null;
+    if (!quieto || !t || !t.dataset || !t.dataset.u) return;
+    if (TACTIL && elegido !== t) { elegido = t; return; }
+    elegido = null;
+    window.open(t.dataset.u, '_blank', 'noopener');
+  });
   g.addEventListener('pointerup', soltar); g.addEventListener('pointercancel', soltar);
   g.addEventListener('dblclick', () => { vb = {...base}; aplicar(); });
   const grad = `linear-gradient(90deg, ${[0, .25, .5, .75, 1].map(t => mezcla(c, 0.15 + 0.85 * t)).join(',')})`;

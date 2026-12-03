@@ -7,6 +7,7 @@ Todo en caché: solo se descarga lo que falta (la primera vez tarda unos minutos
 """
 import json
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -15,10 +16,17 @@ from .config import cache_json, save_cache
 from .http import call
 
 PELIS, PAISES, SERIES, ANIME = "meta_pelis.json", "meta_paises.json", "meta_series.json", "meta_anime.json"
+SAGAS, DIRECTORES = "meta_sagas.json", "meta_directores.json"
+REL_ANIME, REL_SERIES, INFO_SERIES = "meta_rel_anime.json", "meta_rel_series.json", "meta_info_series.json"
+# relaciones de AniList que son la misma historia o una derivada (spin-offs incluidos). Fuera «OTHER» (solo comparten
+# universo: Bleach y Burn the Witch), «CHARACTER» (sale un personaje), la obra original (manga, novela), las versiones
+# alternativas (Hunter x Hunter de 1999 y de 2011: no se suman) y los resúmenes.
+JUNTAR_ANIME = {"SEQUEL", "PREQUEL", "PARENT", "SIDE_STORY", "SPIN_OFF"}
+CORTO, MEDIO = 40, 60  # minutos: hasta 40 es un corto, de 41 a 60 un mediometraje (como la Academia y los festivales)
 DINERO, DIXMAX, TVMAZE = "meta_dinero4.json", "meta_dixmax.json", "meta_tvmaze.json"
 V_DIXMAX = 2
 V_TVMAZE = 3
-V_PELI, V_ANIME = 2, 4  # al añadir campos se vuelven a pedir las fichas de esa versión
+V_PELI, V_ANIME = 3, 4  # al añadir campos se vuelven a pedir las fichas de esa versión
 
 
 def _peli(tmdb):
@@ -30,8 +38,10 @@ def _peli(tmdb):
     imdb, tm = rt_.get("Imdb") or {}, rt_.get("Tmdb") or {}
     return tmdb, {"v": V_PELI, "imdb_n": imdb.get("Count") or 0, "imdb_r": imdb.get("Value") or None,
                   "tmdb_n": tm.get("Count") or 0, "pop": d.get("Popularity"), "rt": d.get("Runtime") or None, "g": d.get("Genres") or [], "st": d.get("Studio") or None,
-                  "col": (d.get("Collection") or {}).get("Name"), "lang": d.get("OriginalLanguage"),
+                  "col": (d.get("Collection") or {}).get("Name"), "col_id": (d.get("Collection") or {}).get("TmdbId"),
+                  "lang": d.get("OriginalLanguage"),
                   "dir": [c["Name"] for c in cr.get("Crew") or [] if c.get("Job") == "Director"][:3],
+                  "dir_id": [c.get("TmdbId") for c in cr.get("Crew") or [] if c.get("Job") == "Director"][:3],
                   "cast": [c["Name"] for c in sorted(cr.get("Cast") or [], key=lambda c: c.get("Order", 99))[:6]]}
 
 
@@ -48,6 +58,214 @@ def pelis(tmdbs, progress=print):
                     progress(f"Estadísticas: películas {i}/{len(faltan)}")
                     save_cache(PELIS, c)
         save_cache(PELIS, c)
+    return c
+
+
+def _estrenada(x, hoy):
+    f = [x.get(k) for k in ("InCinema", "DigitalRelease", "PhysicalRelease", "Premier") if x.get(k)]
+    return bool(f) and min(f)[:10] <= hoy
+
+
+def _saga(cid):
+    import datetime
+    try:
+        s, d = call("GET", f"https://api.radarr.video/v1/movie/collection/{cid}", delay=0, retries=2, timeout=30)
+    except Exception:
+        return cid, "error"
+    if s != 200 or not isinstance(d, dict):
+        return cid, None if s == 404 else "error"
+    hoy = datetime.date.today().isoformat()
+    return cid, {"t": datetime.date.today().isoformat(),
+                 "p": [x["TmdbId"] for x in d.get("Parts") or [] if x.get("TmdbId") and _estrenada(x, hoy)]}
+
+
+def sagas(ids, progress=print):
+    """{id de colección de TMDB: {"p": [tmdb de cada peli ya estrenada]}} (Radarr). Se renuevan cada 30 días: salen
+    pelis nuevas de las sagas."""
+    import datetime
+    c = cache_json(SAGAS, {})
+    viejo = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+    faltan = [str(i) for i in set(ids) if i and (not isinstance(c.get(str(i)), dict) or c[str(i)]["t"] < viejo)
+              and c.get(str(i), "x") is not None]
+    if faltan:
+        progress(f"Estadísticas: {len(faltan)} sagas…")
+        with ThreadPoolExecutor(8) as ex:
+            for i, d in ex.map(_saga, faltan):
+                if d != "error" or not isinstance(c.get(i), dict):
+                    c[i] = d
+        save_cache(SAGAS, c)
+    return c
+
+
+def directores(ids, progress=print):
+    """{id de persona de TMDB: [tmdb de sus largometrajes ya estrenados]} según Wikidata (dirección, P57). Sin cortos
+    ni mediometrajes (≤ 60 min), series ni telefilms. Se renuevan cada 30 días."""
+    import datetime
+    c = cache_json(DIRECTORES, {})
+    hoy = datetime.date.today().isoformat()
+    viejo = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+    faltan = [str(i) for i in set(ids) if i and (str(i) not in c or c[str(i)]["t"] < viejo)]
+    if not faltan:
+        return c
+    progress(f"Estadísticas: filmografía de {len(faltan)} directores (Wikidata)…")
+    PELI = {"Q11424", "Q24869", "Q202866", "Q93204"}  # película, largometraje, de animación, documental
+    NO = {"Q24862", "Q24856", "Q506240", "Q5398426", "Q21191270"}  # corto, serie de pelis, telefilm, serie, episodio
+
+    def lote(ids):
+        q = ("SELECT ?pid ?tmdb (GROUP_CONCAT(DISTINCT ?tipo) AS ?tipos) (MAX(?dur) AS ?d) (MIN(?fecha) AS ?f) WHERE { "
+             "VALUES ?pid {" + " ".join(f'"{t}"' for t in ids) + "} ?p wdt:P4985 ?pid. ?x wdt:P57 ?p; wdt:P4947 ?tmdb; "
+             "wdt:P31 ?tipo. OPTIONAL { ?x wdt:P2047 ?dur } OPTIONAL { ?x wdt:P577 ?fecha } } GROUP BY ?pid ?tmdb")
+        try:
+            req = urllib.request.Request("https://query.wikidata.org/sparql",
+                                         data=urllib.parse.urlencode({"format": "json", "query": q}).encode(),
+                                         headers={"User-Agent": "Tri-Sync (uso personal)",
+                                                  "Content-Type": "application/x-www-form-urlencoded"})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                filas = json.load(r)["results"]["bindings"]
+        except Exception:
+            return {}  # se reintenta en la próxima
+        res = {i: {"t": hoy, "p": []} for i in ids}
+        for b in filas:
+            g = lambda k: b.get(k, {}).get("value", "")  # noqa: E731
+            tipos = {t.rsplit("/", 1)[-1] for t in g("tipos").split()}
+            dur = float(g("d") or 0)
+            if tipos & PELI and not tipos & NO and (not dur or dur > MEDIO) and g("f") and g("f")[:10] <= hoy:
+                res[g("pid")]["p"].append(int(g("tmdb")) if g("tmdb").isdigit() else g("tmdb"))
+        return res
+    lotes = [faltan[i:i + 40] for i in range(0, len(faltan), 40)]
+    with ThreadPoolExecutor(3) as ex:
+        for res in ex.map(lote, lotes):
+            c.update(res)
+    save_cache(DIRECTORES, c)
+    return c
+
+
+def relaciones_anime(ids, progress=print):
+    """Sagas de anime según AniList: {id: {"f": formato, "s": estado, "t": [títulos], "r": [ids relacionados]}}. Se recorre
+    cada saga entera (secuelas de secuelas…) para saber cuántas partes tiene. Las que siguen en emisión se renuevan."""
+    import datetime
+    from . import anilist
+    c = cache_json(REL_ANIME, {})
+    hoy = datetime.date.today().isoformat()
+    viejo = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+    q = """query($ids:[Int]){ Page(perPage:50){ media(id_in:$ids, type:ANIME){ id format status
+          episodes title{ romaji english } startDate{ year month day }
+          relations{ edges{ relationType node{ id type } } } } } }"""
+    pend = [str(i) for i in set(ids) if i and (str(i) not in c or "e" not in c[str(i)]
+                                               or c[str(i)]["s"] != "FINISHED" and c[str(i)]["d"] < viejo)]
+    pend += [k for k, v in c.items() if "e" not in v]  # caché de antes
+    vistos, leidos = set(), 0
+    while pend and leidos < 3000:
+        lote = [i for i in dict.fromkeys(pend) if i not in vistos][:50]
+        pend = [i for i in pend if i not in lote]
+        if not lote:
+            break
+        vistos |= set(lote)
+        if leidos == 0:
+            progress("Estadísticas: sagas de anime (AniList)…")
+        try:
+            media = anilist.gql(q, {"ids": [int(i) for i in lote]}, con_token=False)["Page"]["media"]
+        except Exception:
+            break  # sin red o AniList saturado: se sigue en la próxima
+        leidos += len(lote)
+        for m in media:
+            r = [str(e["node"]["id"]) for e in m["relations"]["edges"]
+                 if e["relationType"] in JUNTAR_ANIME and e["node"]["type"] == "ANIME"]
+            f = m.get("startDate") or {}
+            c[str(m["id"])] = {"f": m["format"], "s": m["status"], "d": hoy, "r": r, "e": m.get("episodes") or 0,
+                               "a": f.get("year") or 9999,
+                               "t": [x for x in (m["title"].get("english"), m["title"].get("romaji")) if x]}
+            pend += [x for x in r if (x not in c or "e" not in c[x]) and x not in vistos]
+    if leidos:
+        save_cache(REL_ANIME, c)
+    return c
+
+
+def relaciones_series(tmdbs, progress=print):
+    """Series de la misma saga según Wikidata (por id de TMDB): «le sigue / le precede» (P155/P156), «basada en» (P144)
+    y misma franquicia (P8345). {tmdb: {"l": nombre, "a": año, "r": [[relación, tmdb, nombre, año]]}}"""
+    import datetime
+    c = cache_json(REL_SERIES, {})
+    hoy = datetime.date.today().isoformat()
+    viejo = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
+    faltan = [str(t) for t in set(tmdbs) if t and (str(t) not in c or c[str(t)]["d"] < viejo)]
+    if not faltan:
+        return c
+    progress(f"Estadísticas: sagas de {len(faltan)} series (Wikidata)…")
+
+    def lote(ids):
+        q = ("SELECT ?t ?l ?a ?p ?t2 ?l2 ?a2 WHERE { VALUES ?t {" + " ".join(f'"{t}"' for t in ids) + "} "
+             "?x wdt:P4983 ?t. OPTIONAL { ?x rdfs:label ?l FILTER(LANG(?l) = 'en') } "
+             "OPTIONAL { ?x wdt:P580 ?a } "
+             "OPTIONAL { VALUES ?p { wdt:P155 wdt:P156 wdt:P144 wdt:P8345 } "
+             "  { ?x ?p ?y. ?y wdt:P4983 ?t2 } UNION { ?y ?p ?x. ?y wdt:P4983 ?t2 } UNION "
+             "  { ?x wdt:P8345 ?fr. ?y wdt:P8345 ?fr. ?y wdt:P4983 ?t2. BIND(wdt:P8345 AS ?p) } "
+             "  OPTIONAL { ?y rdfs:label ?l2 FILTER(LANG(?l2) = 'en') } OPTIONAL { ?y wdt:P580 ?a2 } } }")
+        try:
+            req = urllib.request.Request("https://query.wikidata.org/sparql",
+                                         data=urllib.parse.urlencode({"format": "json", "query": q}).encode(),
+                                         headers={"User-Agent": "Tri-Sync (uso personal)",
+                                                  "Content-Type": "application/x-www-form-urlencoded"})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                filas = json.load(r)["results"]["bindings"]
+        except Exception:
+            return {}
+        res = {t: {"d": hoy, "l": None, "a": None, "r": []} for t in ids}
+        for b in filas:
+            g = lambda k: b.get(k, {}).get("value")  # noqa: E731
+            x = res[g("t")]
+            x["l"] = x["l"] or g("l")
+            x["a"] = x["a"] or (g("a") or "")[:10] or None
+            if g("t2") and g("t2") != g("t"):
+                rel = [g("p").rsplit("/", 1)[-1], g("t2"), g("l2"), (g("a2") or "")[:10] or None]
+                if rel not in x["r"]:
+                    x["r"].append(rel)
+        return res
+    lotes = [faltan[i:i + 40] for i in range(0, len(faltan), 40)]
+    with ThreadPoolExecutor(3) as ex:
+        for res in ex.map(lote, lotes):
+            c.update(res)
+    save_cache(REL_SERIES, c)
+    return c
+
+
+def info_series(tmdbs, progress=print):
+    """Qué es cada serie según Wikidata (por id de TMDB): {tmdb: {"tipos": […], "idi": […], "gen": […]}} con los
+    nombres en inglés («animated television series», «web series»…), idioma original (es, en…) y géneros. Para que
+    una saga no cuente tertulias, webisodios, documentales ni versiones en otro idioma."""
+    import datetime
+    c = cache_json(INFO_SERIES, {})
+    hoy = datetime.date.today().isoformat()
+    viejo = (datetime.date.today() - datetime.timedelta(days=90)).isoformat()
+    faltan = [str(t) for t in set(tmdbs) if t and (str(t) not in c or c[str(t)]["d"] < viejo or "pais" not in c[str(t)])]
+    if not faltan:
+        return c
+
+    def lote(ids):
+        q = ("SELECT ?t (GROUP_CONCAT(DISTINCT ?tl; separator='|') AS ?tipos) (GROUP_CONCAT(DISTINCT ?il; separator='|') AS ?idi) "
+             "(GROUP_CONCAT(DISTINCT ?gl; separator='|') AS ?gen) (GROUP_CONCAT(DISTINCT ?cl; separator='|') AS ?pais) WHERE { VALUES ?t {" + " ".join(f'"{t}"' for t in ids) + "} "
+             "?x wdt:P4983 ?t. OPTIONAL { ?x wdt:P31 ?ti. ?ti rdfs:label ?tl FILTER(LANG(?tl) = 'en') } "
+             "OPTIONAL { ?x wdt:P364 ?i. ?i wdt:P218 ?il } OPTIONAL { ?x wdt:P495 ?c. ?c wdt:P297 ?cl } "
+             "OPTIONAL { ?x wdt:P136 ?g. ?g rdfs:label ?gl FILTER(LANG(?gl) = 'en') } } GROUP BY ?t")
+        try:
+            req = urllib.request.Request("https://query.wikidata.org/sparql",
+                                         data=urllib.parse.urlencode({"format": "json", "query": q}).encode(),
+                                         headers={"User-Agent": "Tri-Sync (uso personal)",
+                                                  "Content-Type": "application/x-www-form-urlencoded"})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                filas = json.load(r)["results"]["bindings"]
+        except Exception:
+            return {}
+        res = {t: {"d": hoy, "tipos": [], "idi": [], "gen": [], "pais": []} for t in ids}
+        for b in filas:
+            g = lambda k: [x for x in b.get(k, {}).get("value", "").split("|") if x]  # noqa: E731
+            res[b["t"]["value"]] = {"d": hoy, "tipos": g("tipos"), "idi": g("idi"), "gen": g("gen"), "pais": g("pais")}
+        return res
+    lotes = [faltan[i:i + 60] for i in range(0, len(faltan), 60)]
+    with ThreadPoolExecutor(3) as ex:
+        for res in ex.map(lote, lotes):
+            c.update(res)
+    save_cache(INFO_SERIES, c)
     return c
 
 
@@ -80,6 +298,54 @@ def paises_pelis(tmdbs, progress=print):
             c.update(res)
             save_cache(PAISES, c)
             progress(f"Estadísticas: países {min(n * 100, len(faltan))}/{len(faltan)}")
+    return c
+
+
+LB_PAISES = "meta_paises_lb.json"
+
+
+def _paises_lb(tmdb):
+    """Ficha de Letterboxd de una peli (letterboxd.com/tmdb/<id> lleva a ella): sus países (todos los que la
+    produjeron, como slugs de Letterboxd: "uk", "usa", "malawi"…), su dirección y las rutas de Letterboxd de su
+    dirección, reparto principal y estudios ({"d<nombre>": "director/x", "a…": "actor/x", "s…": "studio/x"}: no
+    siempre se pueden adivinar, p. ej. Paramount → studio/paramount-1, Anthony Russo → director/contributor:61656)."""
+    import re
+    try:
+        req = urllib.request.Request(f"https://letterboxd.com/tmdb/{tmdb}/", headers={"User-Agent": "Mozilla/5.0 (Tri-Sync)"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            html, url = r.read().decode("utf-8", "replace"), r.geturl()
+    except urllib.error.HTTPError as e:
+        return tmdb, None if e.code == 404 else "error"
+    except Exception:
+        return tmdb, "error"
+    import html as h
+    paises = list(dict.fromkeys(re.findall(r'href="/films/country/([a-z0-9-]+)/"', html)))
+    rutas, actores = {}, 0
+    for tipo, ruta, nombre in re.findall(r'href="/((director|actor|studio)/[^"/]+)/"[^>]*>([^<]+)<', html):
+        clave = {"director": "d", "actor": "a", "studio": "s"}[ruta.split("/")[0]] + h.unescape(nombre).strip()
+        if clave in rutas or (clave[0] == "a" and actores >= 10):
+            continue
+        actores += clave[0] == "a"
+        rutas[clave] = tipo
+    saga = re.search(r'href="/films/in/([a-z0-9-]+)/', html)
+    return tmdb, {"p": paises, "u": url if "/film/" in url else None, "n": rutas, "c": saga.group(1) if saga else None}
+
+
+def paises_letterboxd(tmdbs, progress=print):
+    """{tmdb: {"p": [slugs de país de Letterboxd], "u": url de la ficha}} (None si Letterboxd no la tiene). Todos los
+    países que la produjeron (Wikidata y Dixmax suelen dar solo uno). En caché; los fallos se reintentan."""
+    c = cache_json(LB_PAISES, {})
+    faltan = [str(t) for t in set(tmdbs) if t and (str(t) not in c or c[str(t)] == "error"
+                                                   or (isinstance(c[str(t)], dict) and "c" not in c[str(t)]))]
+    if faltan:
+        progress(f"Estadísticas: países de {len(faltan)} películas en Letterboxd (solo la primera vez)…")
+        with ThreadPoolExecutor(6) as ex:
+            for i, (t, d) in enumerate(ex.map(_paises_lb, faltan), 1):
+                c[t] = d
+                if i % 100 == 0:
+                    progress(f"Estadísticas: países (Letterboxd) {i}/{len(faltan)}")
+                    save_cache(LB_PAISES, c)
+        save_cache(LB_PAISES, c)
     return c
 
 

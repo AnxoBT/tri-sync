@@ -70,5 +70,51 @@ def match(dx_movies, lb_films):
             pairs.append((m, hit))
         else:
             solo_dx.append(m)
+    # sin TMDB en Dixmax y con título distinto (Shin Chan en México… = Crayon Shinchan the Movie: … Cactus Attack!):
+    # mismo año y misma dirección (la de Dixmax y la de la ficha de Letterboxd)
+    solo_dx = _por_direccion(solo_dx, [f for f in lb_films if id(f) not in used], used, pairs)
     solo_lb = [f for f in lb_films if id(f) not in used and (f["watched"] or f["watchlist"])]
     return pairs, solo_dx, solo_lb
+
+
+def _dir_lb(uri):
+    """Dirección de una peli según su ficha de Letterboxd (boxd.it/… lleva a ella). None si no se pudo leer."""
+    import html as h
+    import urllib.request
+    try:
+        req = urllib.request.Request(uri, headers={"User-Agent": "Mozilla/5.0 (Tri-Sync)"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            pag = r.read().decode("utf-8", "replace")
+    except Exception:
+        return uri, None
+    return uri, sorted({h.unescape(n).strip() for n in re.findall(r'href="/director/[^"/]+/"[^>]*>([^<]+)<', pag)})
+
+
+def _por_direccion(solo_dx, libres_lb, used, pairs):
+    dxm = cache_json("meta_dixmax.json")
+    dirs = {m["id"]: {norm(d) for d in (dxm.get(str(m["id"])) or {}).get("dir") or []} for m in solo_dx}
+    cand = [(m, f) for m in solo_dx if dirs[m["id"]] for f in libres_lb
+            if f.get("uri") and f.get("year") and m.get("year") and abs(int(f["year"]) - int(m["year"])) <= 1]
+    if not cand:
+        return solo_dx
+    c = cache_json("lb_direccion.json")
+    faltan = list({f["uri"] for _, f in cand if f["uri"] not in c})
+    if faltan:
+        with ThreadPoolExecutor(6) as ex:
+            for uri, d in ex.map(_dir_lb, faltan):
+                if d is not None:
+                    c[uri] = d
+        save_cache("lb_direccion.json", c)
+    quedan = []
+    hechos = set()
+    for m, f in cand:
+        if m["id"] in hechos or id(f) in used:
+            continue
+        if dirs[m["id"]] & {norm(d) for d in c.get(f["uri"]) or []}:
+            used.add(id(f))
+            hechos.add(m["id"])
+            pairs.append((m, f))
+    for m in solo_dx:
+        if m["id"] not in hechos:
+            quedan.append(m)
+    return quedan

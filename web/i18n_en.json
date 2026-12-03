@@ -184,7 +184,7 @@
   "Tu año": "Your year",
   "¿De dónde es lo que ves?": "Where is what you watch from?",
   "¿De dónde es?": "Where is it from?",
-  "país principal de producción ·": "main production country ·",
+  "países de producción (las coproducciones cuentan en cada uno) ·": "production countries (co-productions count in each one) ·",
   "pellizca para acercar, arrastra para moverte, toca un país para ver qué tienes de él": "pinch to zoom, drag to move, tap a country to see what you have from it",
   "rueda para acercar, arrastra para moverte, doble clic para volver": "scroll to zoom, drag to move, double-click to reset",
   "mundo entero": "whole world",
@@ -241,6 +241,18 @@
   "tu nota frente a la media de TVmaze": "your rating vs TVmaze's average",
   "Sagas y franquicias": "Franchises",
   "películas vistas de cada colección": "films watched from each collection",
+  "Sagas": "Sagas",
+  "pelis vistas de las ya estrenadas de cada saga": "films watched out of those already released in each saga",
+  "secuelas, precuelas, spin-offs y pelis de lo que has visto (AniList: episodios vistos de los de la saga)": "sequels, prequels, spin-offs and films of what you watched (AniList: episodes watched out of the saga's)",
+  "series vistas de cada saga: secuelas, precuelas y spin-offs (Wikidata)": "series watched in each saga: sequels, prequels and spin-offs (Wikidata)",
+  "pelis, series y anime de cada saga: secuelas, precuelas y spin-offs": "films, series and anime in each saga: sequels, prequels and spin-offs",
+  "Cuánto has visto de cada director": "How much you've seen of each director",
+  "sus largometrajes ya estrenados (Wikidata), con 3 o más vistos": "their feature films already released (Wikidata), with 3 or more watched",
+  "Franquicias: pelis y series": "Franchises: films and series",
+  "lo que has visto de cada franquicia, sumando pelis y series (etiquetas de Dixmax)": "what you've watched from each franchise, films and series together (Dixmax tags)",
+  "Largometrajes": "Feature films",
+  "Mediometrajes": "Medium-length films",
+  "Cortos": "Short films",
   "Las más caras": "The most expensive",
   "presupuesto": "budget",
   "Las más taquilleras": "Highest grossing",
@@ -449,8 +461,8 @@
   "No se pudo actualizar: ": "Couldn't update: ",
   "Versión instalada:": "Installed version:",
   "⭐ Mejor nota del año:": "⭐ Best rating of the year:",
-  "país principal de producción · rueda para acercar, arrastra para moverte, doble clic para volver": "main production country · scroll to zoom, drag to move, double-click to reset",
-  "país principal de producción · pellizca para acercar, arrastra para moverte, toca un país para ver qué tienes de él": "main production country · pinch to zoom, drag to move, tap a country to see what you have from it",
+  "países de producción (las coproducciones cuentan en cada uno) · rueda para acercar, arrastra para moverte, doble clic para volver": "production countries (co-productions count in each one) · scroll to zoom, drag to move, double-click to reset",
+  "países de producción (las coproducciones cuentan en cada uno) · pellizca para acercar, arrastra para moverte, toca un país para ver qué tienes de él": "production countries (co-productions count in each one) · pinch to zoom, drag to move, tap a country to see what you have from it",
   "Miniserie de TV": "TV miniseries",
   "Cómic": "Comics",
   "Superhéroes": "Superheroes",
@@ -566,6 +578,7 @@
   "Conecta al menos una app en Configuración": "Connect at least one app in Settings",
   "Distinto en AniList": "Different on AniList",
   "Solo en Serializd": "Only on Serializd",
+  "Solo en AniList y Serializd": "Only on AniList and Serializd",
   "Nota solo en Letterboxd": "Rating only on Letterboxd",
   "Me gusta en Letterboxd, no favorita en Dixmax": "Liked on Letterboxd, not favourite on Dixmax",
   "En Dixmax «Favorita» sustituye a «Vista» (sigue en tu lista de vistas)": "On Dixmax «Favourite» replaces «Watched» (it stays in your watched list)",
@@ -865,6 +878,38 @@
   [
    "^(.+): (\\d[\\d.,]*) títulos?",
    "$1: $2 titles"
+  ],
+  [
+   "↗ clic para verlo en ([A-Za-z]+)$",
+   "↗ click to see it on $1"
+  ],
+  [
+   "↗ vuelve a tocar para verlo en ([A-Za-z]+)$",
+   "↗ tap again to see it on $1"
+  ],
+  [
+   "(\\d+) de (\\d+) · (\\d+) %",
+   "$1 of $2 · $3%"
+  ],
+  [
+   "\\b(\\d+) de (\\d+)\\b",
+   "$1 of $2"
+  ],
+  [
+   "\\b(\\d+) animes?\\b",
+   "$1 anime"
+  ],
+  [
+   "\\b(\\d+) pelis?\\b",
+   "$1 films"
+  ],
+  [
+   "\\b(\\d+) series?\\b",
+   "$1 series"
+  ],
+  [
+   " \\(serie\\)",
+   " (series)"
   ],
   [
    "^(.+): nada$",

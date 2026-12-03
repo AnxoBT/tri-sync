@@ -256,7 +256,7 @@ def _datos():
         if t not in SIN_LB:
             base["lb"].append({"t": t, "y": y, "w": True, "r": float(r) / 2, "like": fav == "1",
                                "diario": [[d, False]] + ([["2026-02-14", True]] if t == "The Matrix" else [])})
-        meta["pelis"][str(tmdb)] = {"v": 2, "imdb_n": int(float(inn) * 1000), "imdb_r": float(ir), "tmdb_n": 0, "pop": None,
+        meta["pelis"][str(tmdb)] = {"v": 3, "imdb_n": int(float(inn) * 1000), "imdb_r": float(ir), "tmdb_n": 0, "pop": None,
                                     "rt": int(rt), "g": _lista(g), "st": st or None, "col": col or None, "lang": lang,
                                     "dir": _lista(dire), "cast": _lista(cast)}
         meta["paises"][str(tmdb)] = [pais]

@@ -101,11 +101,16 @@
 **Statistics**
 
 - Everything / Films / Series / Anime, with the same 16 curiosities per section
-- World map by main production country (tap a country to see its titles), filtered by status
+- World map by production country (co-productions count in each one; former states such as the USSR count as
+  today's country; tap a country to see its titles), filtered by status
+- Clickable stats: a country, genre, director, actor, studio, decade or title opens it on Letterboxd (your films
+  filtered), Serializd or AniList
 - Your year, when you watch (day and hour), marathons and streaks (also with one series), your most
   intense month
 - People (directors, full cast with credited guests, Japanese voice actors), studios, networks,
   franchises, genres, decades
+- How much of each collection and director you've seen (e.g. 9 of 9, 11 of 13), franchises adding films and series
+  (MCU, Star Wars…), and films split into features, medium-length and short films
 - Popularity against everyone (IMDb, TVmaze, AniList): hidden gems, most popular, what you liked
   more or less than people
 - Budgets and worldwide box office: the most expensive, best deals and flops
@@ -314,10 +319,15 @@ released under the same licence, with its source code.
 **Estadísticas**
 
 - Todo / Películas / Series / Anime, con las mismas 16 curiosidades por sección
-- Mapa del mundo por país principal de producción (toca un país para ver sus títulos), por estado
+- Mapa del mundo por países de producción (las coproducciones cuentan en cada uno; los que ya no existen, como la
+  URSS, en el país actual; toca un país para ver sus títulos), por estado
+- Estadísticas con enlaces: un país, género, director, actor, estudio, década o título se abre en Letterboxd (tus
+  pelis filtradas), Serializd o AniList
 - Tu año, cuándo ves (día y hora), maratones y rachas (también con una misma serie), tu mes más intenso
 - Personas (directores, reparto completo con invitados acreditados, voces japonesas), estudios,
   cadenas, sagas, géneros, décadas
+- Cuánto has visto de cada saga y director (9 de 9, 11 de 13…), franquicias sumando pelis y series (MCU, Star
+  Wars…) y pelis separadas en largometrajes, mediometrajes y cortos
 - Popularidad frente a la gente (IMDb, TVmaze, AniList): joyas ocultas, lo más popular, lo que te
   gustó más o menos que a los demás
 - Presupuestos y taquilla mundial: las más caras, los mejores negocios y los fracasos

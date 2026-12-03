@@ -1,5 +1,19 @@
 {
   "_info": "Novedades que ve el usuario al actualizar (la más nueva arriba). Al subir VERSION, añade aquí la entrada de esa versión: 3-5 frases cortas en español e inglés.",
+  "1.1.0": {
+    "es": [
+      "Estadísticas con enlaces: pulsa un director, actor, género, país del mapa o saga y se abre en Letterboxd, AniList o Dixmax.",
+      "Sagas con lo que has visto de cada una (pelis, series y anime, con spin-offs) y porcentaje de las pelis vistas de cada director.",
+      "Países de producción completos (las coproducciones cuentan en cada país) y filtro de duración: largometrajes, mediometrajes y cortos.",
+      "Revisar: empareja pelis con título distinto por año y dirección, y el anime que solo está en AniList y Serializd sale una vez."
+    ],
+    "en": [
+      "Clickable statistics: tap a director, actor, genre, map country or saga to open it on Letterboxd, AniList or Dixmax.",
+      "Sagas with how much of each you've watched (films, series and anime, spin-offs included) and the share of each director's films watched.",
+      "All production countries (co-productions count for each one) and a length filter: features, medium-length films and shorts.",
+      "Review: films with different titles are matched by year and director, and anime only on AniList and Serializd shows up once."
+    ]
+  },
   "1.0.2": {
     "es": [
       "Más textos en inglés: el detalle del Historial, las opciones de cada diferencia en Revisar y el resumen al aplicar.",

@@ -385,6 +385,68 @@ class Estadisticas(unittest.TestCase):
         self.assertEqual(str(estadisticas._dia(datetime(2026, 1, 2, 7, 0))), "2026-01-02")
 
 
+class PaisesYEnlaces(unittest.TestCase):
+    def test_paises_historicos_al_actual(self):
+        from core.paises import iso_letterboxd, slug_letterboxd
+        self.assertEqual([iso_letterboxd(x) for x in ("ussr", "yugoslavia", "czechoslovakia", "east-germany", "uk", "malawi")],
+                         ["RU", "RS", "CZ", "DE", "GB", "MW"])
+        self.assertEqual(slug_letterboxd("RU"), "russia")
+        self.assertEqual(slug_letterboxd("PS"), "state-of-palestine")
+
+    def test_ficha_letterboxd(self):
+        from core import metadatos
+        html = (b'<a href="/films/country/malawi/" class="text-slug">Malawi</a><a href="/films/country/uk/">UK</a>'
+                b'<a href="/films/country/uk/">UK</a><a href="/director/contributor:61656/" class="c">Anthony Russo</a>'
+                b'<a href="/studio/paramount-1/" class="text-slug">Paramount Pictures</a>'
+                b'<a href="/actor/tom-holland-4/" class="t">Tom Holland</a>')
+        r = mock.MagicMock()
+        r.__enter__.return_value = r
+        r.read.return_value, r.geturl.return_value = html, "https://letterboxd.com/film/x/"
+        with mock.patch("urllib.request.urlopen", return_value=r):
+            _, d = metadatos._paises_lb(1)
+        self.assertEqual(d["p"], ["malawi", "uk"])
+        self.assertEqual(d["n"], {"dAnthony Russo": "director/contributor:61656", "sParamount Pictures": "studio/paramount-1",
+                                  "aTom Holland": "actor/tom-holland-4"})
+
+    def test_enlaces(self):
+        from core.enlaces_stats import Enlaces, slug
+        self.assertEqual(slug("Bong Joon-ho"), "bong-joon-ho")
+        self.assertEqual(slug("Samuel L. Jackson"), "samuel-l-jackson")
+        en = Enlaces("yo", estadisticas.GENEROS, estadisticas.IDIOMAS)
+        en.ficha({"p": ["ussr"], "n": {"sParamount Pictures": "studio/paramount-1"}})
+        en.ficha({"p": ["russia"]}, vista=False)  # pendiente: tu página de Rusia saldría vacía
+        en.ficha({"p": ["netherlands-antilles"]})
+        en.peli["Up (2009)"] = "https://letterboxd.com/film/up/"
+        L = "https://letterboxd.com/yo/films/"
+        self.assertEqual(en.pais_peli("RU"), L + "country/ussr/")  # solo hay pelis de la URSS
+        self.assertEqual(en.pais_peli("CW"), L + "country/netherlands-antilles/")
+        self.assertEqual(en.pais_peli("GB"), L + "country/uk/")
+        tipos = {"pelis": {"bloques": [
+            {"id": "est", "datos": [{"k": "Paramount Pictures", "n": 3}, {"k": "Pixar", "n": 2}]},
+            {"id": "gen", "datos": [{"k": "Ciencia ficción", "n": 1}]},
+            {"id": "dec", "datos": [["1980s", 4]]}, {"id": "notas", "datos": [["7", 2]]},
+            {"id": "favs", "datos": [{"k": "Up (2009)", "v": "9"}, {"k": "Otra", "v": "8"}]}]},
+            "series": {"bloques": [{"id": "gen", "datos": [{"k": "Drama", "n": 1}]}]}}
+        en.enlazar(tipos)
+        b = {x["id"]: x["datos"] for x in tipos["pelis"]["bloques"]}
+        self.assertEqual([d["u"] for d in b["est"]], [L + "with/studio/paramount-1/", L + "with/studio/pixar/"])
+        self.assertEqual(b["gen"][0]["u"], L + "genre/science-fiction/")
+        self.assertEqual(b["dec"][0][2], L + "decade/1980s/")
+        self.assertEqual(b["notas"][0][2], L + "rated/3.5/")
+        self.assertEqual(b["favs"][0]["u"], "https://letterboxd.com/film/up/")
+        self.assertNotIn("u", b["favs"][1])
+        self.assertNotIn("u", tipos["series"]["bloques"][0]["datos"][0])  # Serializd no filtra por género
+        u_saga = "https://letterboxd.com/films/in/the-lord-of-the-rings-collection/"  # la saga entera, ya puesto
+        t2 = {"pelis": {"bloques": [{"id": "sagas", "datos": [{"k": "The Lord of the Rings", "n": 3, "u": u_saga}]}]}}
+        en.enlazar(t2)
+        self.assertEqual(t2["pelis"]["bloques"][0]["datos"][0]["u"], u_saga)
+        self.assertEqual(estadisticas._saga("The Lord of the Rings Collection"), "The Lord of the Rings")
+        self.assertEqual(estadisticas._saga("Harry Potter Saga"), "Harry Potter")
+        sin = Enlaces("", estadisticas.GENEROS, estadisticas.IDIOMAS)
+        self.assertEqual(sin._persona("director", "Hayao Miyazaki"), "https://letterboxd.com/director/hayao-miyazaki/")
+        self.assertEqual(sin.genero_peli("Terror"), "https://letterboxd.com/films/genre/horror/")
+
+
 class LetterboxdAPI(unittest.TestCase):
     def test_lids_por_tmdb(self):
         resp = {"items": [{"id": "2bbs", "links": [{"type": "tmdb", "id": "11"}]}]}

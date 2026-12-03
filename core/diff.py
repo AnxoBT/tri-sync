@@ -257,7 +257,25 @@ def _stats_lb(lb):
             "lb_me_gusta": sum(1 for f in lb["films"] if f["like"]), "lb_diario": sum(len(f["diary"]) for f in lb["films"])}
 
 
+def _juntar_anime(difs):
+    """Un anime que no está en Dixmax pero sí en Serializd y AniList (Red Blooded Eleven = Akakichi no Eleven) salía
+    dos veces: «Solo en Serializd» y «Solo en AniList». Queda uno, el de AniList, con los dos enlaces."""
+    al = {d["datos"].get("tmdb"): d for d in difs if d["categoria"] == "Solo en AniList" and d["datos"].get("tmdb")}
+    out = []
+    for d in difs:
+        a = al.get(d["datos"].get("tmdb")) if d["categoria"] == "Solo en Serializd" else None
+        if a:
+            a["enlaces"]["Serializd"] = d["enlaces"]["Serializd"]
+            a["titulo"] += f" = {d['titulo']}" if movies.norm(d["titulo"]) != movies.norm(a["titulo"]) else ""
+            a["detalle"] += f" · Serializd: {d['detalle'].replace('lista: ', '')}"
+            a["categoria"] = "Solo en AniList y Serializd"
+            continue
+        out.append(d)
+    return out
+
+
 def _final(res, dx, lb, solo, progress):
+    res["diferencias"] = _juntar_anime(res["diferencias"])
     res["stats"] = dict(STATS)
     if solo is None:  # estadísticas y novedades solo con la revisión entera
         from . import estadisticas
