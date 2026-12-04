@@ -1,5 +1,21 @@
 {
   "_info": "Novedades que ve el usuario al actualizar (la más nueva arriba). Al subir VERSION, añade aquí la entrada de esa versión: 3-5 frases cortas en español e inglés.",
+  "1.2.0": {
+    "es": [
+      "Estadísticas por web: Dixmax, Letterboxd, Serializd y AniList, cada una con sus propios datos, fotos y las mismas casillas para el mismo tipo.",
+      "Categorías en pelis y series: imagen real, animación y anime, por tipo y por web (sustituyen al filtro de duración).",
+      "Estadísticas agrupadas por temas (notas, favoritas, qué ves, quién las hace, popularidad, cuándo) y sin huecos en las filas.",
+      "Ventana de saga con lo visto y lo que falta, nombres correctos en AniList y fotos de más personas.",
+      "Letterboxd y Serializd cuentan igual que Dixmax: las pelis se emparejan como en Revisar y las series vistas cuadran."
+    ],
+    "en": [
+      "Statistics by site: Dixmax, Letterboxd, Serializd and AniList, each with its own data, pictures and the same tiles for the same type.",
+      "Categories for films and series: live action, animation and anime, by type and by site (they replace the length filter).",
+      "Statistics grouped by topic (ratings, favourites, what you watch, who makes it, popularity, when) with no gaps in the rows.",
+      "Saga window with what you've watched and what's missing, proper AniList titles and pictures for more people.",
+      "Letterboxd and Serializd count like Dixmax: films are paired as in Review and watched series add up."
+    ]
+  },
   "1.1.1": {
     "es": [
       "Sincronizar con el móvil ya no falla en Windows cuando el móvil trae un export más nuevo que el del PC."

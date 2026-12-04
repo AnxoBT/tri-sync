@@ -219,6 +219,9 @@ def series(dx, sz, progress=print, rapida=False, pre=None):
     dixmax.guardar_eps_api()
     STATS["sz_diario"] = len(diary)
     STATS["sz_vistas"] = len(lists["watched"])
+    STATS.update(sz_viendo=len(lists.get("watching") or []), sz_pendientes=len(lists.get("watchlist") or []),
+                 sz_abandonadas=len(lists.get("dropped") or []),
+                 sz_listas={k: [str(i) for i in v] for k, v in lists.items()})
     STATS["sz_favoritas"] = sum(1 for v in show_reviews.values() for x in v.values() if x.get("isLog") and x.get("like"))
     dx_ids = {s["tmdb"] for s in dx["shows"]} | excl
     dx["sz_en_listas"] = {tid for v in lists.values() for tid in v}  # para cruzar AniList con Serializd
@@ -309,6 +312,9 @@ def _sin_dixmax(ap, solo, progress, rapida):
                "notas": pre["notas"].result()}
         res["fuentes"]["serializd"] = sz.user
         STATS.update(sz_diario=len(szd["diario"]), sz_vistas=len(szd["listas"]["watched"]),
+                     sz_viendo=len(szd["listas"].get("watching") or []), sz_pendientes=len(szd["listas"].get("watchlist") or []),
+                     sz_abandonadas=len(szd["listas"].get("dropped") or []),
+                     sz_listas={k: [str(i) for i in v] for k, v in szd["listas"].items()},
                      sz_favoritas=sum(1 for x in szd["notas"] + szd["diario"] if x.get("isLog") and x.get("like")))
     dx = base.montar(lb, szd, progress)
     if ap["anilist"] and solo in (None, "anime"):

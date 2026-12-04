@@ -31,7 +31,7 @@ def _tmdb_de_ficha(uri):
 def tmdb_letterboxd(uris, progress=print):
     """{uri de Letterboxd: id de TMDB | None}. Los fallos de red se reintentan en la siguiente revisión."""
     c = cache_json(TMDB_LB, {})
-    faltan = [u for u in dict.fromkeys(uris) if u and (u not in c or c[u] == "error")]
+    faltan = [u for u in dict.fromkeys(uris) if u and (u not in c or c[u] in ("error", None))]  # sin id: se reintenta (son pocas)
     if faltan:
         progress(f"Letterboxd: buscando el id de TMDB de {len(faltan)} pelis (solo la primera vez)…")
         with ThreadPoolExecutor(6) as ex:
@@ -42,6 +42,18 @@ def tmdb_letterboxd(uris, progress=print):
                     save_cache(TMDB_LB, c)
         save_cache(TMDB_LB, c)
     return {u: (c.get(u) if isinstance(c.get(u), int) else None) for u in uris}
+
+
+def tmdb_sin_ficha(movies, lb_films, progress=print):
+    """{id de Dixmax: tmdb} de las pelis de Dixmax sin TMDB (One Piece: La película), con el de su pareja en
+    Letterboxd (mismo título, o mismo año y dirección): sin él no entran en sagas, países ni directores."""
+    from . import movies as mv
+    falta = [m for m in movies if not m.get("tmdb")]
+    if not falta or not lb_films:
+        return {}
+    pares, _, _ = mv.match(falta, lb_films)
+    ids = tmdb_letterboxd([f.get("uri") for _, f in pares], progress)
+    return {m["id"]: ids.get(f.get("uri")) for m, f in pares if ids.get(f.get("uri"))}
 
 
 def _iso(fecha):

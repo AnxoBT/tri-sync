@@ -26,7 +26,7 @@ CORTO, MEDIO = 40, 60  # minutos: hasta 40 es un corto, de 41 a 60 un mediometra
 DINERO, DIXMAX, TVMAZE = "meta_dinero4.json", "meta_dixmax.json", "meta_tvmaze.json"
 V_DIXMAX = 2
 V_TVMAZE = 3
-V_PELI, V_ANIME = 3, 4  # al añadir campos se vuelven a pedir las fichas de esa versión
+V_PELI, V_ANIME = 3, 5  # al añadir campos se vuelven a pedir las fichas de esa versión
 
 
 def _peli(tmdb):
@@ -75,8 +75,14 @@ def _saga(cid):
     if s != 200 or not isinstance(d, dict):
         return cid, None if s == 404 else "error"
     hoy = datetime.date.today().isoformat()
-    return cid, {"t": datetime.date.today().isoformat(),
-                 "p": [x["TmdbId"] for x in d.get("Parts") or [] if x.get("TmdbId") and _estrenada(x, hoy)]}
+    partes = [x for x in d.get("Parts") or [] if x.get("TmdbId") and _estrenada(x, hoy)]
+
+    def ficha(x):  # [título en español (de España) o el suyo, año, cartel pequeño]
+        es = next((t["Title"] for t in x.get("Translations") or [] if t.get("Language") == "es-ES" and t.get("Title")), None)
+        cartel = next((i["Url"] for i in x.get("Images") or [] if i.get("CoverType") == "Poster"), "")
+        return [es or x.get("Title"), x.get("Year"), cartel.replace("/t/p/original/", "/t/p/w92/")]
+    return cid, {"t": datetime.date.today().isoformat(), "p": [x["TmdbId"] for x in partes],
+                 "n": {str(x["TmdbId"]): ficha(x) for x in partes}}
 
 
 def sagas(ids, progress=print):
@@ -85,8 +91,8 @@ def sagas(ids, progress=print):
     import datetime
     c = cache_json(SAGAS, {})
     viejo = (datetime.date.today() - datetime.timedelta(days=30)).isoformat()
-    faltan = [str(i) for i in set(ids) if i and (not isinstance(c.get(str(i)), dict) or c[str(i)]["t"] < viejo)
-              and c.get(str(i), "x") is not None]
+    faltan = [str(i) for i in set(ids) if i and (not isinstance(c.get(str(i)), dict) or c[str(i)]["t"] < viejo
+                                                 or "n" not in c[str(i)]) and c.get(str(i), "x") is not None]
     if faltan:
         progress(f"Estadísticas: {len(faltan)} sagas…")
         with ThreadPoolExecutor(8) as ex:
@@ -387,7 +393,7 @@ def anime(ids, progress=print):
     if faltan:
         progress(f"Estadísticas: fichas de {len(faltan)} animes…")
     q = """query($ids:[Int]){ Page(perPage:10){ media(id_in:$ids, type:ANIME){ id genres countryOfOrigin duration
-          popularity meanScore studios(isMain:true){ nodes{ name } }
+          popularity meanScore studios(isMain:true){ nodes{ name } } tags{ name rank isMediaSpoiler category }
           characters(sort:[ROLE, RELEVANCE], perPage:25){ edges{ role node{ id } voiceActors(language:JAPANESE){ name{ full } } } } } } }"""
     for i in range(0, len(faltan), 10):
         try:
@@ -402,7 +408,10 @@ def anime(ids, progress=print):
                 c[str(m["id"])] = {"v": V_ANIME, "g": m.get("genres") or [], "pais": m.get("countryOfOrigin"),
                                    "rt": m.get("duration"), "pop": m.get("popularity") or 0, "media": m.get("meanScore"),
                                    "st": [n["name"] for n in (m.get("studios") or {}).get("nodes") or []][:2],
-                                   "voces": voces}
+                                   "voces": voces,
+                                   # etiquetas: la demografía siempre (shōnen, seinen…); el resto, las claras y sin spoiler
+                                   "tg": [t["name"] for t in m.get("tags") or [] if t["category"] == "Demographic"
+                                          or (t.get("rank") or 0) >= 70 and not t.get("isMediaSpoiler")]}
         except Exception:
             break
     if faltan:

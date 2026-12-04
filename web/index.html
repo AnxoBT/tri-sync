@@ -56,6 +56,16 @@
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
   .chip { padding:5px 10px; border-radius:20px; background:var(--panel); border:1px solid var(--line); cursor:pointer; font-size:13px; }
   .chip.on { border-color:var(--acc); color:var(--acc); }
+  /* filtros de estadísticas (tipo y categoría): separados del selector de arriba, en una fila (en el móvil se desliza) */
+  #vStats .chips.durs { display:flex; flex-wrap:nowrap; gap:6px; overflow-x:auto; scrollbar-width:none; margin:12px 0 0; padding:1px 0; }
+  #vStats .chips.durs::-webkit-scrollbar { display:none; }
+  #vStats .chips.durs + .chips.durs { margin-top:8px; }
+  #vStats .chips.durs .chip { flex:none; white-space:nowrap; }
+  #vStats .chips.durs.cats .chip { font-size:12px; padding:4px 10px; }
+  @media (max-width:600px) {  /* móvil: las categorías en 2×2, iguales y sin cortarse */
+    #vStats .chips.durs.cats { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); overflow:visible; }
+    #vStats .chips.durs.cats .chip { text-align:center; }
+  }
   .chip b { margin-left:4px; }
 
   .group { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); margin:10px 0; overflow:hidden; }
@@ -83,6 +93,19 @@
 
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; place-items:center; z-index:10; padding:16px; }
   .modal.on { display:grid; }
+  .sttit { margin:22px 0 10px; font-size:15px; color:var(--muted); font-weight:600; }
+  /* ventana de una saga: todas sus partes, vistas y por ver, cada una con su enlace */
+  .saga .cab { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
+  .saga .cab h2 { margin:0; } .saga .cab span { color:var(--muted); font-size:13px; }
+  .saga h4 { margin:14px 0 4px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .saga ol { list-style:none; margin:0; padding:0; }
+  .saga li { display:flex; align-items:center; gap:10px; padding:5px 0; border-top:1px solid var(--line); font-size:13px; }
+  .saga li:first-child { border-top:0; }
+  .saga li .ok { width:16px; text-align:center; flex:none; color:var(--muted); }
+  .saga li.v .ok { color:#3fb950; } .saga li:not(.v) a, .saga li:not(.v) .tx { color:var(--muted); }
+  .saga li a, .saga li .tx { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .saga li small { color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .saga .pie { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
   .pbar { height:10px; background:var(--bg); border:1px solid var(--line); border-radius:6px; overflow:hidden; margin:6px 0; }
   .pbar i { display:block; height:100%; width:0; background:linear-gradient(90deg, var(--dx), var(--sz), var(--lb), var(--al)); transition:width .4s; }
   .ptxt { color:var(--muted); font-size:13px; margin-bottom:8px; }
@@ -113,7 +136,10 @@
   .colhead b { font-size:16px; } .colhead span { color:var(--muted); font-size:12.5px; } .colhead a { margin-left:auto; font-size:12px; }
   .grid3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; grid-auto-flow:dense; }
   .grid3 .a2 { grid-column:span 2; } .grid3 .a3 { grid-column:1 / -1; }
+  .grid3.g4 { grid-template-columns:repeat(4, minmax(0,1fr)); }
+  @media (max-width:1100px) { .grid3.g4 { grid-template-columns:repeat(2, minmax(0,1fr)); } }
   @media (max-width:900px) { .tres, .grid3 { grid-template-columns:1fr; } .grid3 .a2, .grid3 .a3 { grid-column:auto; } }
+  @media (max-width:700px) { .grid3.g4 { grid-template-columns:1fr; } }
   .chart { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:14px; min-width:0; }
   .chart h4 { margin:0; font-size:14px; } .chart .nota { color:var(--muted); font-size:12px; }
   .vbars { display:flex; align-items:flex-end; gap:2px; height:140px; margin-top:12px; border-bottom:1px solid var(--line); }
@@ -124,13 +150,18 @@
   /* una sola rejilla para todas las filas: las barras comparten escala aunque el texto de la derecha sea largo */
   .hbars { margin-top:10px; display:grid; grid-template-columns:minmax(0,42%) minmax(24px,1fr) auto; gap:9px 8px; align-items:center; font-size:12.5px; }
   .hbars .r { display:contents; }
-  .hbars .r span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .hbars i { display:block; height:9px; border-radius:0 4px 4px 0; }
+  .hbars .r span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* fotos pequeñas (carteles y caras) en algunos bloques: no cambian el tamaño de la fila más de lo justo */
+  .nm { display:flex !important; align-items:center; gap:7px; min-width:0; }
+  .nm > a, .nm > .tx { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .th { width:18px; height:26px; object-fit:cover; border-radius:3px; flex:none; background:var(--panel2); }
+  .th.cara { width:24px; height:24px; border-radius:50%; } .hbars i { display:block; height:9px; border-radius:0 4px 4px 0; }
   .hbars .r span:last-child { color:var(--muted); font-variant-numeric:tabular-nums; }
   a.lk { color:inherit; text-decoration:none; border-bottom:1px dotted var(--muted); } a.lk:hover { color:var(--acc, #fff); border-bottom-style:solid; }
   a.b { cursor:pointer; }
   .chips.durs { margin:0 0 12px; }
   ol.mini { margin:10px 0 0; padding:0; list-style:none; counter-reset:n; font-size:12.5px; }
-  ol.mini li { display:flex; gap:10px; padding:5px 0; border-top:1px solid var(--line); counter-increment:n; }
+  ol.mini li { display:flex; align-items:center; gap:10px; padding:5px 0; border-top:1px solid var(--line); counter-increment:n; }
   ol.mini li:first-child { border-top:0; } ol.mini li::before { content:counter(n); color:var(--muted); width:14px; text-align:right; flex:none; }
   ol.mini li span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ol.mini li b { font-weight:500; color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
   .sttit { margin:22px 0 10px; font-size:15px; }
@@ -334,6 +365,8 @@
   <div class="gbotones"><button id="gAtras" onclick="pasoGuia(-1)">Anterior</button><button class="pri" id="gSig" onclick="pasoGuia(1)">Siguiente</button></div>
   <a href="#" class="gsaltar" onclick="cerrarGuia();return false">Saltar</a>
 </div></div>
+
+<div class="modal" id="sagaM" onclick="if(event.target===this)this.classList.remove('on')"><div class="box saga" id="sagaB"></div></div>
 
 <div class="modal" id="modal"><div class="box">
   <h2 id="mT"></h2>
@@ -640,18 +673,22 @@ const TIPO = {todo: ['Todo', 'dx'], pelis: ['Películas', 'lb'], series: ['Serie
 const tipoOn = k => k === 'todo' || (APPS.dixmax || {pelis: APPS.letterboxd || APPS.anilist, series: APPS.serializd,
   anime: APPS.serializd || APPS.anilist}[k]);
 const TIPOS = () => Object.entries(TIPO).filter(([k]) => tipoOn(k));
-let DUR = 'todas';  // Películas: todas, largos, medios (mediometrajes) o cortos
-const DURS = [['todas', 'Todas'], ['largos', 'Largometrajes'], ['medios', 'Mediometrajes'], ['cortos', 'Cortos']];
-const variante = () => VISTA === 'pelis' && DUR !== 'todas' && ST.duracion && ST.duracion[DUR];  // la de esa duración
+let TCAT = 'todas';  // Películas y Series: todas, imagen real, animación o anime (el anime de series tiene su pestaña)
+const catsTipo = t => t === 'pelis' ? ['todas', 'real', 'animacion', 'anime'] : t === 'series' ? ['todas', 'real', 'animacion'] : [];
+const variante = () => {  // la categoría elegida: {tipo, mapa, paises_url}
+  const c = MODO !== 'web' && TCAT !== 'todas' && catsTipo(VISTA).includes(TCAT) && (ST.cats || {})[TCAT];
+  return c && c.tipos[VISTA] ? {tipo: c.tipos[VISTA], mapa: c.mapa[VISTA], paises_url: c.paises_url[VISTA]} : null;
+};
 // mapa de un tipo (en Películas, el de la duración elegida) y sus enlaces
-const mapaDe = k => { const v = k === 'pelis' && variante(); return v ? {pelis: v.mapa} : ST.mapa; };
-const urlsDe = k => { const v = k === 'pelis' && variante(); return v ? v.paises_url : ((ST.paises_url || {})[k] || {}); };
+const mapaDe = k => { if (MODO === 'web' && WV && k === WV.tipo) return {[k]: WV.mapa}; const v = k === VISTA && variante(); return v ? {[k]: v.mapa} : ST.mapa; };
+const urlsDe = k => { if (MODO === 'web' && WV && k === WV.tipo) return WV.paises_url || {}; const v = k === VISTA && variante(); return v ? (v.paises_url || {}) : ((ST.paises_url || {})[k] || {}); };
 let ST = null, VISTA = 'todo', MAPA_TIPO = 'todo', MAPA_EST = 'vistas', ANIO = null, MUNDO = null, stPoll = null;
 const nfmt = n => Number(n).toLocaleString('es-ES');
 const mezcla = (c, t) => `color-mix(in oklab, var(--${c}) ${Math.round(12 + 88 * t)}%, var(--panel2))`;
 const ESTADOS = {vistas: 'Vistas o empezadas', terminadas: 'Terminadas', siguiendo: 'Siguiendo', pendientes: 'Pendientes', favoritas: 'Favoritas', todas: 'Todo'};
 const estadosDe = t => t === 'pelis' ? ['vistas', 'pendientes', 'favoritas', 'todas'] : Object.keys(ESTADOS);
-const tarjeta = (titulo, nota, html, ancho = 1, extra = '') => `<div class="chart a${ancho}"${extra}><h4>${esc(titulo)}</h4>${nota ? `<div class="nota">${esc(nota)}</div>` : ''}${html}</div>`;
+// sin subtítulo debajo del título (descuadraba las tarjetas): la explicación sale al pasar o tocar el título
+const tarjeta = (titulo, nota, html, ancho = 1, extra = '') => `<div class="chart a${ancho}"${extra}><h4${nota ? ` data-tip="${esc(nota)}"` : ''}>${esc(titulo)}</h4>${html}</div>`;
 
 async function estadisticas() {
   const r = await (await fetch('/api/estadisticas')).json();
@@ -663,7 +700,7 @@ async function estadisticas() {
   if (!nuevo) { $('statsT').innerHTML = barra + '<div class="empty"><b>Aún no hay estadísticas</b>Haz una revisión (rápida o completa): se calculan solas después. La primera vez tardan unos minutos en descargar las fichas de cada título.</div>'; return; }
   if (ST && job.activo) { $('stjobBox').innerHTML = barra; return; }  // no repintar mientras se calcula
   ST = nuevo;
-  $('statsT').innerHTML = `<div id="stjobBox">${barra}</div><div class="stsel" id="stSel"></div><div id="stCuerpo"></div>`;
+  $('statsT').innerHTML = `<div id="stjobBox">${barra}</div><div class="chips" id="stModo" style="margin-bottom:8px"></div><div class="stsel" id="stSel"></div><div id="stCuerpo"></div>`;
   pintaStats();
 }
 async function recalcular() { await fetch('/api/estadisticas', {method: 'POST'}); ST = null; estadisticas(); }
@@ -671,12 +708,95 @@ async function recalcular() { await fetch('/api/estadisticas', {method: 'POST'})
 const ESTRECHO = () => matchMedia('(max-width:700px)').matches;
 const AYUDA_MAPA = matchMedia('(pointer:coarse)').matches ? 'pellizca para acercar, arrastra para moverte, toca un país para ver qué tienes de él'
   : 'rueda para acercar, arrastra para moverte, doble clic para volver';
+// prueba: «por web» (Dixmax con todo por tipo; Letterboxd, Serializd y AniList con lo suyo)
+let MODO = localStorage.getItem('stModo') || 'tipo', WEB = 'dx', WTIPO = 'pelis', WCAT = 'todas', WV = null;
+const CATS = {todas: 'Todas', real: 'Imagen real', animacion: 'Animación', anime: 'Anime'};
+const WEB_NOM = {dx: 'Dixmax', lb: 'Letterboxd', sz: 'Serializd', al: 'AniList'};
+function pintaWeb() {
+  const s = ST, W = s.webs || {};
+  const webs = Object.keys(WEB_NOM).filter(w => W[w]);
+  if (!W[WEB]) WEB = webs[0];
+  const tiposW = ['todo', 'pelis', 'series', 'anime'].filter(t => W[WEB][t]);
+  if (!tiposW.includes(WTIPO)) WTIPO = tiposW[0];
+  // categorías: todas, imagen real, animación, anime (las que tenga esta web para este tipo)
+  const catsW = Object.keys(CATS).filter(k => W[WEB][k === 'todas' ? WTIPO : WTIPO + '.' + k]);
+  if (!catsW.includes(WCAT)) WCAT = 'todas';
+  $('stSel').innerHTML = webs.map(w => `<button class="${w === WEB ? 'on' : ''}" style="--c:var(--${w})" onclick="WEB='${w}';pintaStats()">${WEB_NOM[w]}</button>`).join('');
+  const X = W[WEB][WCAT === 'todas' ? WTIPO : WTIPO + '.' + WCAT], c = WEB;
+  const de = X.de, src = de ? (de[0] ? (s.cats[de[0]] || {}) : s) : null;
+  WV = de && de[0] ? {tipo: de[1], mapa: (src.mapa || {})[de[1]], paises_url: (src.paises_url || {})[de[1]]} : null;
+  VISTA = MAPA_TIPO = de ? de[1] : 'todo';
+  // lo común, con el color, las fotos y los enlaces de esta web (sin «saga entera» en Dixmax ni Serializd)
+  const deWeb = b => Object.assign({}, b, {c, datos: b.forma === 'columnas' ? b.datos : b.datos.map(x => {
+    const y = Object.assign({}, x, {img: (x.imgs && x.imgs[WEB]) || x.img});
+    if (b.id === 'sagas' && (WEB === 'dx' || WEB === 'sz')) delete y.u;
+    return y;
+  })});
+  let h = (tiposW.length > 1 ? `<div class="chips durs">` + tiposW.map(t => `<span class="chip ${t === WTIPO ? 'on' : ''}" onclick="WTIPO='${t}';WCAT='todas';pintaStats()">${TIPO[t][0]}</span>`).join('') + '</div>' : '') +
+    (catsW.length > 1 ? `<div class="chips durs cats">` + catsW.map(k => `<span class="chip ${k === WCAT ? 'on' : ''}" onclick="WCAT='${k}';pintaStats()">${k === 'todas' ? 'Todas' : CATS[k]}<b>${esc((W[WEB][k === 'todas' ? WTIPO : WTIPO + '.' + k].resumen[0] || {}).v || '')}</b></span>`).join('') + '</div>' : '');
+  h += `<div class="stiles">` + X.resumen.map(x => `<div class="stile ${c}"><div class="v">${esc(x.v)}</div><div class="t">${esc(x.t)}</div></div>`).join('') + '</div>';
+  h += `<h3 class="sttit">Tus datos en ${WEB_NOM[WEB]}</h3><div class="grid3">` +
+    // 3 columnas: notas, favoritas y más vistas arriba; por año (doble) y tu lista abajo
+    ORDEN_W.map(k => X.propios.find(b => b.id.endsWith(k))).filter(Boolean).map(b => bloque(deWeb(b), b.id.endsWith('_anio') ? 2 : 1)).join('') + '</div>';
+  const B = de ? Object.fromEntries(((src.tipos || {})[de[1]] || {bloques: []}).bloques.filter(Boolean).map(b => [b.id, b])) : {};
+  if (X.comunes.includes('_todo')) {
+    const sf = [s.sagas, s.franquicias].filter(Boolean);
+    h += `<h3 class="sttit">Lo que has visto</h3><div class="grid3">` +
+      tarjeta('¿De dónde es lo que ves?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA, `<div class="chips" id="mapaTipos"></div><div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 3) +
+      sf.map(b => bloque(deWeb(b), sf.length === 1 ? 3 : b.ancho)).join('') + '</div>';
+  } else if (X.comunes.length) {
+    h += secciones(de[1], X.comunes.map(k => B[k]).filter(Boolean), b => bloque(deWeb(b), b.ancho));
+  }
+  $('stCuerpo').innerHTML = h;
+  if (X.comunes.length) { pintaMapaChips(); pintaMapa(); }
+}
+const ORDEN_W = ['_notas', '_fav', '_mas', '_anio', '_lista'];
+// estadísticas de cada tipo agrupadas por tema, siempre en el mismo orden; dentro de cada grupo, las tablas parecidas juntas
+const SECC_SERIES = [['Tus notas', ['notas', 'mas', 'menos']], ['Tus favoritas y tu lista', ['favs', 'estados', 'mas_eps']],
+  ['Qué ves y de dónde', ['_mapa', 'gen', 'sagas', 'temas']], ['Quién las hace', ['rep', 'red', 'dir']],
+  ['Popularidad', ['nicho', 'masivas']], ['Cuándo', ['dec']]];
+const SECC = {
+  pelis: [['Tus notas', ['notas', 'mas', 'menos']], ['Tus favoritas', ['favs', 'favgen', 'favdir']],
+    ['Qué ves y de dónde', ['_mapa', 'gen', 'sagas', 'idi', 'est']], ['Quién las hace', ['dir', 'dirpct', 'mejordir', 'cast']],
+    ['Popularidad y taquilla', ['nicho', 'masivas', 'caras', 'taquilla', 'negocio', 'fracasos']], ['Cuándo', ['anio', 'dur', 'dec']]],
+  series: SECC_SERIES, anime: SECC_SERIES};
+function secciones(tipo, bloques, pinta) {
+  const B = Object.fromEntries(bloques.filter(Boolean).map(b => [b.id, b]));
+  const grupos = (SECC[tipo] || []).map(([t, ids]) => [t, ids.filter(k => k === '_mapa' || B[k])]);
+  const resto = Object.keys(B).filter(k => !grupos.some(([, ids]) => ids.includes(k)));
+  if (resto.length) grupos.push(['Más', resto]);
+  // por web, tus notas y favoritas ya están arriba («Tus datos en …»): aquí queda tu nota frente a la gente
+  return grupos.filter(([, ids]) => ids.length).map(([t, ids]) =>
+    `<h3 class="sttit">${t === 'Tus notas' && !B.notas ? 'Tu nota frente a la gente' : t}</h3><div class="grid3">` + ids.map(k => k === '_mapa' ? tarjeta('¿De dónde es?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA, `<div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 2) : pinta(B[k])).join('') + '</div>').join('');
+}
+function cambiaModo(m) { MODO = m; localStorage.setItem('stModo', m); pintaStats(); }
+// rejillas sin huecos: si la última fila no se llena, su última tarjeta se estira hasta el final (en el PC;
+// en el móvil hay una sola columna). Se vuelve a hacer al cambiar el tamaño de la ventana.
+function llenaFilas() {
+  document.querySelectorAll('#vStats .grid3').forEach(g => {
+    const kids = [...g.children];
+    kids.forEach(c => { if (c.dataset.est) { c.style.gridColumn = ''; delete c.dataset.est; } });
+    const cols = getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length;
+    if (cols < 2 || !g.clientWidth || !kids.length) return;
+    const ancho = (g.clientWidth + 12) / cols, top = Math.max(...kids.map(c => c.offsetTop));
+    const fila = kids.filter(c => Math.abs(c.offsetTop - top) < 4).sort((x, y) => x.offsetLeft - y.offsetLeft);
+    const span = c => Math.max(1, Math.round((c.offsetWidth + 12) / ancho));
+    const usado = fila.reduce((n, c) => n + span(c), 0), ult = fila[fila.length - 1];
+    if (usado < cols) { ult.style.gridColumn = `span ${span(ult) + cols - usado}`; ult.dataset.est = 1; }
+  });
+}
+let _llenaT = null;
+window.addEventListener('resize', () => { clearTimeout(_llenaT); _llenaT = setTimeout(llenaFilas, 150); });
 function pintaStats() {
+  SAGAS_V.length = 0;  // las sagas de lo que se pinta ahora
+  requestAnimationFrame(llenaFilas);
   const s = ST;
+  $('stModo').innerHTML = ['tipo', 'web'].map(m => `<span class="chip ${m === MODO ? 'on' : ''}" onclick="cambiaModo('${m}')">${m === 'tipo' ? 'Por tipo' : 'Por web'}</span>`).join('');
+  if (MODO === 'web' && s.webs) return pintaWeb();
   if (!tipoOn(VISTA)) VISTA = MAPA_TIPO = 'todo';
   $('stSel').innerHTML = TIPOS().map(([k, [t, c]]) =>
     `<button class="${k === VISTA ? 'on' : ''}" style="--c:var(--${c})" onclick="VISTA='${k}';MAPA_TIPO='${k}';pintaStats()">${t}</button>`).join('');
-  if (VISTA !== 'pelis' || !(s.duracion || {})[DUR]) DUR = 'todas';
+  if (!catsTipo(VISTA).includes(TCAT)) TCAT = 'todas';
   const T = VISTA === 'todo' ? null : variante() ? variante().tipo : s.tipos[VISTA], c = TIPO[VISTA][1];
   const tiles = (xs, col) => `<div class="stiles">` + xs.map(x => `<div class="stile ${x.c || col}"><div class="v">${esc(x.v)}</div><div class="t">${esc(x.t)}</div></div>`).join('') + '</div>';
   let h = '';
@@ -688,7 +808,8 @@ function pintaStats() {
       const t = s.tipos[k], [nom, col] = TIPO[k];
       return `<div class="col"><div class="colhead" style="--c:var(--${col})" onclick="VISTA='${k}';MAPA_TIPO='${k}';pintaStats()">
           <b>${nom}</b><span>${esc(t.resumen[0].v)} · ${esc((t.resumen.find(x => x.t === 'Horas') || {}).v || '')} h</span><a>ver todo →</a></div>` +
-        t.bloques.filter(b => b.dest).map(b => bloque(b, 1)).join('') + '</div>';
+        // sin subtítulo: así las tres columnas quedan alineadas (la explicación está en la pestaña de cada tipo)
+        t.bloques.filter(b => b.dest).map(b => bloque(Object.assign({}, b, {nota: ''}), 1)).join('') + '</div>';
     }).join('') + '</div>';
     let g3 = `<div class="grid3">` + tarjeta('¿De dónde es lo que ves?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA,
       `<div class="chips" id="mapaTipos"></div><div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 3);
@@ -704,14 +825,14 @@ function pintaStats() {
     if (sf.length) h += `<div class="grid3">` + sf.map(b => bloque(b, sf.length === 1 ? 3 : b.ancho)).join('') + '</div>';
     h += curiosidades(mezcla16);
   } else {
-    // Películas: elegir duración (los cortos y mediometrajes también son pelis; «Todas» las junta)
-    const ds = s.duracion || {};
-    if (VISTA === 'pelis' && Object.keys(ds).some(k => k !== 'largos'))
-      h += `<div class="chips durs">` + DURS.filter(([k]) => k === 'todas' || ds[k]).map(([k, t]) =>
-        `<span class="chip ${k === DUR ? 'on' : ''}" onclick="DUR='${k}';pintaStats()">${t}<b>${nfmt(k === 'todas' ? Object.values(ds).reduce((a, x) => a + x.n, 0) : ds[k].n)}</b></span>`).join('') + '</div>';
+    // Películas y Series: todas, imagen real, animación, anime (las mismas que en la vista por web)
+    const cs = catsTipo(VISTA).filter(k => k === 'todas' || (((s.cats || {})[k] || {}).tipos || {})[VISTA]);
+    const nCat = k => ((k === 'todas' ? s.tipos[VISTA] : s.cats[k].tipos[VISTA]).resumen[0] || {}).v || '';
+    if (cs.length > 1)
+      h += `<div class="chips durs cats">` + cs.map(k =>
+        `<span class="chip ${k === TCAT ? 'on' : ''}" onclick="TCAT='${k}';pintaStats()">${k === 'todas' ? 'Todas' : CATS[k]}<b>${esc(nCat(k))}</b></span>`).join('') + '</div>';
     h += tiles(T.resumen, c);
-    h += `<div class="grid3">` + tarjeta('¿De dónde es?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA, `<div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 2) +
-      T.bloques.map(b => bloque(b, b.ancho)).join('') + '</div>';
+    h += secciones(VISTA, T.bloques, b => bloque(b, b.ancho));
     if (!variante()) h += curiosidades(s.curiosidades.filter(x => x.c === c));
   }
   h += `<div class="avisos">${(s.avisos || []).map(a => `<div>${esc(a)}</div>`).join('')}
@@ -732,11 +853,44 @@ function pintaMapaChips() {
 
 // enlace a la web que filtra ese dato (core/enlaces_stats.py): Letterboxd para pelis, Serializd para series, AniList para anime
 const lk = (u, t) => u ? `<a class="lk" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t);
+// nombre con su foto pequeña (si el bloque tiene fotos; las que no tienen, un hueco igual para que todo quede alineado)
+const CARAS = new Set(['dir', 'cast', 'favdir', 'mejordir', 'dirpct', 'rep']);
+// sagas: el nombre abre su ventana (verSaga) en vez de llevar fuera
+const SAGAS_V = [];
+function sagaLk(x) {
+  SAGAS_V.push(x);
+  return `<a class="lk" href="#" onclick="verSaga(${SAGAS_V.length - 1});return false">${esc(x.k)}</a>`;
+}
+function verSaga(i) {
+  const x = SAGAS_V[i], g = { pelis: 'Películas', series: 'Series', anime: 'Anime' };
+  const grupos = [...new Set(x.lista.map(y => y.g))];
+  const fila = y => {
+    const img = y.img ? `<img class="th" src="${esc(y.img)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">` : `<i class="th"></i>`;
+    return `<li class="${y.v ? 'v' : ''}"><span class="ok">${y.v ? '✓' : '·'}</span>${img}` +
+      `<a href="${esc(y.u)}" target="_blank" rel="noopener">${esc(y.t)}</a><small>${y.f ? esc(y.f) + ' · ' : ''}${esc(y.y || '')}</small></li>`;
+  };
+  $('sagaB').innerHTML = `<div class="cab"><h2>${esc(x.k)}</h2><span>${esc(x.v)}</span></div>` +
+    grupos.map(k => (grupos.length > 1 ? `<h4>${g[k]}</h4>` : '') + `<ol>${x.lista.filter(y => y.g === k).map(fila).join('')}</ol>`).join('') +
+    `<div class="pie">${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">Ver la saga entera ↗</a>` : '<span></span>'}` +
+    `<button onclick="$('sagaM').classList.remove('on')">Cerrar</button></div>`;
+  traducir && traducir($('sagaB'));
+  $('sagaM').classList.add('on');
+}
+function nombre(b, x, conFotos) {
+  if (x.lista && x.lista.length) {
+    const c = conFotos ? (x.img ? `<img class="th" src="${esc(x.img)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">` : '<i class="th"></i>') : '';
+    return `<span class="${conFotos ? 'nm' : ''}">${c}${sagaLk(x)}</span>`;
+  }
+  if (!conFotos) return `<span>${lk(x.u, x.k)}</span>`;
+  const c = CARAS.has(b.id) ? ' cara' : '';
+  const img = x.img ? `<img class="th${c}" src="${esc(x.img)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">` : `<i class="th${c}"></i>`;
+  return `<span class="nm">${img}${x.u ? lk(x.u, x.k) : `<span class="tx">${esc(x.k)}</span>`}</span>`;
+}
 function bloque(b, ancho) {
   let html = '';
   if (b.forma === 'barras') {
-    const max = Math.max(...b.datos.map(x => x.n));
-    html = `<div class="hbars">` + b.datos.map(x => `<div class="r" data-tip="${esc(x.k)}: ${esc(x.v || x.n)}${x.e && x.e.length ? '\n' + esc(x.e.join(' · ')) : ''}"><span>${lk(x.u, x.k)}</span><i style="width:${100 * x.n / max}%;background:var(--${b.c})"></i><span>${esc(x.v || x.n)}</span></div>`).join('') + '</div>';
+    const max = Math.max(...b.datos.map(x => x.n)), fotos = b.datos.some(x => x.img);
+    html = `<div class="hbars">` + b.datos.map(x => `<div class="r" data-tip="${esc(x.k)}: ${esc(x.v || x.n)}${x.e && x.e.length ? '\n' + esc(x.e.join(' · ')) : ''}">${nombre(b, x, fotos)}<i style="width:${100 * x.n / max}%;background:var(--${b.c})"></i><span>${esc(x.v || x.n)}</span></div>`).join('') + '</div>';
   } else if (b.forma === 'columnas') {
     const max = Math.max(1, ...b.datos.map(d => d[1])), cada = Math.ceil(b.datos.length / 12);
     html = `<div class="vbars">` + b.datos.map(([k, v, u]) => u
@@ -744,7 +898,8 @@ function bloque(b, ancho) {
       : `<div class="b" data-tip="${esc(k)}: ${nfmt(v)}"><i style="height:${100 * v / max}%;background:var(--${b.c})"></i></div>`).join('') +
       `</div><div class="vlab">` + b.datos.map(([k], i) => `<span>${i % cada ? '' : esc(k)}</span>`).join('') + '</div>';
   } else {  // lista
-    html = `<ol class="mini">` + b.datos.map(x => `<li${x.d ? ` data-tip="${esc(x.d)}"` : ''}><span>${lk(x.u, x.k)}</span><b>${esc(x.v)}</b></li>`).join('') + '</ol>';
+    const fotos = b.datos.some(x => x.img);
+    html = `<ol class="mini">` + b.datos.map(x => `<li${x.d ? ` data-tip="${esc(x.d)}"` : ''}>${nombre(b, x, fotos)}<b>${esc(x.v)}</b></li>`).join('') + '</ol>';
   }
   return tarjeta(b.titulo, b.nota, html, ancho);
 }
@@ -853,13 +1008,24 @@ async function pintaMapa() {
 }
 
 const TIP = document.createElement('div'); TIP.className = 'tip'; document.body.appendChild(TIP);
-document.addEventListener('mousemove', e => {
+function verTip(e) {
   const t = e.target.closest && e.target.closest('[data-tip]');
   if (!t) { TIP.style.display = 'none'; return; }
   TIP.textContent = t.dataset.tip; TIP.style.display = 'block';
   const w = TIP.offsetWidth;
   TIP.style.left = Math.min(e.clientX + 14, innerWidth - w - 8) + 'px'; TIP.style.top = (e.clientY + 16) + 'px';
-});
+}
+// con ratón: al pasar por encima. Con el dedo (el móvil simula un «mousemove» al tocar y el resumen se quedaba
+// fijo): solo al tocar algo que no es un enlace (mapa, barras), y se va solo a los 2,5 s o al tocar/deslizar
+let tipT;
+document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') verTip(e); });
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') return;
+  clearTimeout(tipT); TIP.style.display = 'none';
+  if (e.target.closest && e.target.closest('a, button')) return;
+  verTip(e); tipT = setTimeout(() => TIP.style.display = 'none', 2500);
+}, true);
+addEventListener('scroll', () => { if (TIP.style.display === 'block') TIP.style.display = 'none'; }, true);
 
 async function revisar(modo) {
   $('bRev').disabled = $('bRevC').disabled = true; $('bar').style.display = 'block'; pantalla(true);
