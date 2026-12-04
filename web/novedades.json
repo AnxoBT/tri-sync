@@ -1,5 +1,13 @@
 {
   "_info": "Novedades que ve el usuario al actualizar (la más nueva arriba). Al subir VERSION, añade aquí la entrada de esa versión: 3-5 frases cortas en español e inglés.",
+  "1.1.1": {
+    "es": [
+      "Sincronizar con el móvil ya no falla en Windows cuando el móvil trae un export más nuevo que el del PC."
+    ],
+    "en": [
+      "Syncing with the phone no longer fails on Windows when the phone has a newer export than the PC."
+    ]
+  },
   "1.1.0": {
     "es": [
       "Estadísticas con enlaces: pulsa un director, actor, género, país del mapa o saga y se abre en Letterboxd, AniList o Dixmax.",

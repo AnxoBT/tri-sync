@@ -169,6 +169,11 @@ class Export:
                 self._prefix = tops.pop() + "/"
             self._names = set(names)
 
+    def close(self):
+        """Suelta el zip (en Windows no se puede borrar ni reemplazar mientras esté abierto)."""
+        if self.zip:
+            self._zf.close()
+
     def exists(self, rel):
         return (self._prefix + rel) in self._names if self.zip else (self.path / rel).exists()
 

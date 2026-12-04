@@ -176,7 +176,10 @@ def recibir(paquete):
             pre = next((p for p in REQUIRED if nombre.lower().startswith(p)), None)
             if not pre:
                 continue
-            mio = next(iter(config.find_exports(pre)), None)
+            todos = config.find_exports(pre)
+            for x in todos:
+                x.close()  # si no, en Windows no se puede borrar el export viejo
+            mio = next(iter(todos), None)
             if mio and (mt.get(n) or 0) <= mio.mtime + 1:
                 continue
             for viejo in IMPORTADOS.glob(pre + "*"):
