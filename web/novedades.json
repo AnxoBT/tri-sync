@@ -1,5 +1,19 @@
 {
   "_info": "Novedades que ve el usuario al actualizar (la más nueva arriba). Al subir VERSION, añade aquí la entrada de esa versión: 3-5 frases cortas en español e inglés.",
+  "1.2.1": {
+    "es": [
+      "Sagas: ves qué parte te falta (◐ a medias, sin ver) y en cada web solo lo que hay en ella.",
+      "Estadísticas mejor ordenadas: índice para saltar a cada apartado, filas siempre completas y «Tu lista» en gráfico circular.",
+      "Cada web con sus propios géneros y etiquetas: nanogéneros en Serializd, etiquetas en AniList, temas en Dixmax.",
+      "Más enlaces y siempre a la misma web: personas, estudios, géneros y pelis de anime van a su página en Dixmax, Serializd o AniList."
+    ],
+    "en": [
+      "Sagas: see which part you're missing (◐ half-watched, unwatched), and each site only shows what it has.",
+      "Better organised stats: a jump-to index, always-full rows and «Your list» as a donut chart.",
+      "Each site with its own genres and tags: Serializd nanogenres, AniList tags, Dixmax topics.",
+      "More links, always to the same site: people, studios, genres and anime films go to their page on Dixmax, Serializd or AniList."
+    ]
+  },
   "1.2.0": {
     "es": [
       "Estadísticas por web: Dixmax, Letterboxd, Serializd y AniList, cada una con sus propios datos, fotos y las mismas casillas para el mismo tipo.",

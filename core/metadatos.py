@@ -356,7 +356,10 @@ def paises_letterboxd(tmdbs, progress=print):
 
 
 def _serie(sz, tmdb):
-    s, d = sz._call("GET", f"/show/{tmdb}")
+    try:
+        s, d = sz._call("GET", f"/show/{tmdb}")
+    except Exception:  # sin red: se vuelve a mirar la próxima vez
+        return tmdb, "error"
     if s != 200 or not isinstance(d, dict):
         return tmdb, None if s == 404 else "error"
     rt = [x for x in d.get("episodeRunTime") or [] if x]
@@ -383,6 +386,32 @@ def series(tmdbs, progress=print):
                     progress(f"Estadísticas: series {i}/{len(faltan)}")
                     save_cache(SERIES, c)
         save_cache(SERIES, c)
+    return c
+
+
+def nanogeneros(tmdbs, progress=print):
+    """Nanogéneros de Serializd de cada serie (los 6 más votados): [[nombre, id], …]. Sin cuenta; guardados para siempre."""
+    from .serializd import Serializd
+    c = cache_json("sz_nano.json", {})
+    faltan = [t for t in dict.fromkeys(tmdbs) if t and str(t) not in c]
+    if faltan:
+        progress(f"Estadísticas: nanogéneros de {len(faltan)} series (solo la primera vez)…")
+        sz = Serializd()
+
+        def uno(t):
+            try:
+                st, d = sz._call("GET", f"/show/{t}/nanogenres")
+            except Exception:
+                return t, None
+            if st == 200 and isinstance(d, dict):
+                ng = sorted(d.get("nanogenres") or [], key=lambda x: -(x.get("count") or 0))
+                return t, [[x["name"], x["id"]] for x in ng[:6] if x.get("name") and x.get("id")]
+            return t, [] if st == 404 else None
+        with ThreadPoolExecutor(6) as ex:
+            for t, v in ex.map(uno, faltan):
+                if v is not None:
+                    c[str(t)] = v
+        save_cache("sz_nano.json", c)
     return c
 
 
@@ -559,3 +588,49 @@ def tvmaze(tmdbs, progress=print):
                 c[t] = d
     save_cache(TVMAZE, c)
     return c
+
+
+UNIVERSOS = "meta_universos.json"
+# universos compartidos (etiqueta de Dixmax → elemento de Wikidata): sus pelis y series, para contarlos como una saga
+UNIVERSOS_WD = {"MCU": "Q642878", "DCEU": "Q18281265"}
+
+
+def universos(progress=print):
+    """{nombre: {"p": {tmdb: [título, año]}, "s": {tmdb: [título, año]}}}: pelis y series ya estrenadas de cada universo
+    según Wikidata (sin cortos ni webisodios). Se renueva cada 30 días; sin red, lo último que hubiera."""
+    import datetime
+    c = cache_json(UNIVERSOS, {})
+    hoy = datetime.date.today()
+    if c.get("d", "") >= (hoy - datetime.timedelta(days=30)).isoformat() and set(UNIVERSOS_WD) <= set(c.get("u", {})):
+        return c["u"]
+    progress("Estadísticas: universos (Wikidata)…")
+    out = {}
+    for nom, q_ in UNIVERSOS_WD.items():
+        q = ("SELECT ?tm ?tv (SAMPLE(?l) AS ?t) (MIN(?f) AS ?d) WHERE { { ?x wdt:P1434 wd:" + q_ + " } UNION { ?x wdt:P179 wd:" + q_ + " } "
+             "OPTIONAL { ?x wdt:P4947 ?tm } OPTIONAL { ?x wdt:P4983 ?tv } FILTER(BOUND(?tm) || BOUND(?tv)) "
+             "FILTER NOT EXISTS { ?x wdt:P31 wd:Q526877 } FILTER NOT EXISTS { ?x wdt:P31 wd:Q24862 } "
+             "OPTIONAL { ?x wdt:P577|wdt:P580 ?f } "
+             "OPTIONAL { ?x rdfs:label ?l FILTER(LANG(?l) = 'es') } } GROUP BY ?tm ?tv")
+        try:
+            req = urllib.request.Request("https://query.wikidata.org/sparql",
+                                         data=urllib.parse.urlencode({"format": "json", "query": q}).encode(),
+                                         headers={"User-Agent": "Tri-Sync (uso personal)",
+                                                  "Content-Type": "application/x-www-form-urlencoded"})
+            with urllib.request.urlopen(req, timeout=90) as r:
+                filas = json.load(r)["results"]["bindings"]
+        except Exception:
+            return c.get("u", {})
+        u = {"p": {}, "s": {}}
+        for b in filas:
+            f = b.get("d", {}).get("value", "")[:10]
+            if not f or f > hoy.isoformat():
+                continue  # aún no estrenada (o sin fecha)
+            fic = [b.get("t", {}).get("value"), int(f[:4])]
+            if "tm" in b:
+                u["p"][b["tm"]["value"]] = fic
+            elif "tv" in b:
+                u["s"][b["tv"]["value"]] = fic
+        out[nom] = u
+    c = {"d": hoy.isoformat(), "u": out}
+    save_cache(UNIVERSOS, c)
+    return out

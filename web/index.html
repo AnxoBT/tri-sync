@@ -94,6 +94,9 @@
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; place-items:center; z-index:10; padding:16px; }
   .modal.on { display:grid; }
   .sttit { margin:22px 0 10px; font-size:15px; color:var(--muted); font-weight:600; }
+  .stnav { position:sticky; z-index:4; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding:8px 0; margin-bottom:4px;
+    background:var(--bg); border-bottom:1px solid var(--line); }
+  .stnav::-webkit-scrollbar { display:none; } .stnav .chip { white-space:nowrap; cursor:pointer; flex:none; }
   /* ventana de una saga: todas sus partes, vistas y por ver, cada una con su enlace */
   .saga .cab { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
   .saga .cab h2 { margin:0; } .saga .cab span { color:var(--muted); font-size:13px; }
@@ -102,7 +105,8 @@
   .saga li { display:flex; align-items:center; gap:10px; padding:5px 0; border-top:1px solid var(--line); font-size:13px; }
   .saga li:first-child { border-top:0; }
   .saga li .ok { width:16px; text-align:center; flex:none; color:var(--muted); }
-  .saga li.v .ok { color:#3fb950; } .saga li:not(.v) a, .saga li:not(.v) .tx { color:var(--muted); }
+  .saga li.v .ok { color:#3fb950; } .saga li.m .ok { color:#d29922; }
+  .saga li .pr { color:#d29922; font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums; } .saga li:not(.v) a, .saga li:not(.v) .tx { color:var(--muted); }
   .saga li a, .saga li .tx { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .saga li small { color:var(--muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
   .saga .pie { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap; }
@@ -135,21 +139,47 @@
   .colhead { display:flex; align-items:baseline; gap:10px; padding:8px 2px 2px; border-bottom:2px solid var(--c); cursor:pointer; }
   .colhead b { font-size:16px; } .colhead span { color:var(--muted); font-size:12.5px; } .colhead a { margin-left:auto; font-size:12px; }
   .grid3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; grid-auto-flow:dense; }
+  .grid3 + .grid3 { margin-top:12px; }
+  .grid3.g2 { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  /* cada tarjeta llena el alto de su fila: las columnas crecen y las barras y listas se reparten el hueco */
+  .grid3 > .chart { display:flex; flex-direction:column; }
+  .grid3 > .chart > .vbars { flex:1 1 auto; height:auto; min-height:140px; }
+  .grid3 > .chart > .hbars, .grid3 > .chart > .hpar { flex:1 1 auto; align-content:space-evenly; }
+  .grid3 > .chart > .hpar > .hbars { align-content:space-evenly; }
+  .kpis { flex:1 1 auto; display:flex; flex-direction:column; justify-content:space-evenly; gap:14px; margin-top:12px; }
+  .kp { display:grid; grid-template-columns:auto 1fr; align-items:baseline; gap:2px 10px; }
+  .kp b { font-size:26px; font-weight:600; font-variant-numeric:tabular-nums; line-height:1.1; } .kp span { color:var(--muted); font-size:13px; }
+  .kp .kt { grid-column:1 / -1; height:6px; border-radius:3px; background:var(--panel2); overflow:hidden; } .kp .kt i { display:block; height:100%; border-radius:3px; }
+  .donas { flex:1 1 auto; display:flex; flex-direction:column; justify-content:space-evenly; gap:16px; margin-top:12px; }
+  .dona { display:flex; align-items:center; gap:16px; } .dn { width:120px; flex:none; }
+  .donas.uno .dona { flex-direction:column; align-items:stretch; gap:14px; } .donas.uno .dn { width:min(190px, 70%); align-self:center; }
+  .dn circle { transition:stroke-width .15s; } .dn circle:hover { stroke-width:18; }
+  .dn .dt { font-size:15px; font-weight:650; fill:var(--text); font-variant-numeric:tabular-nums; } .dn .ds { font-size:7.5px; fill:var(--muted); }
+  .dley { flex:1; min-width:0; } .dley ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px; font-size:12.5px; }
+  .dley li { display:grid; grid-template-columns:10px 1fr auto 38px; gap:8px; align-items:center; }
+  .dley li > i { width:10px; height:10px; border-radius:3px; } .dley li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dley b { font-weight:500; font-variant-numeric:tabular-nums; } .dley small { color:var(--muted); text-align:right; font-variant-numeric:tabular-nums; }
+  .dfav { margin-top:9px; padding-top:8px; border-top:1px solid var(--line); font-size:12.5px; color:var(--muted); } .dfav b { color:var(--text); font-weight:500; }
+  .grid3 > .chart > ol.mini { flex:1 1 auto; display:flex; flex-direction:column; justify-content:space-evenly; }
+  #mapaBox > svg { display:block; max-height:460px; margin:0 auto; }
   .grid3 .a2 { grid-column:span 2; } .grid3 .a3 { grid-column:1 / -1; }
   .grid3.g4 { grid-template-columns:repeat(4, minmax(0,1fr)); }
   @media (max-width:1100px) { .grid3.g4 { grid-template-columns:repeat(2, minmax(0,1fr)); } }
-  @media (max-width:900px) { .tres, .grid3 { grid-template-columns:1fr; } .grid3 .a2, .grid3 .a3 { grid-column:auto; } }
+  @media (max-width:900px) { .tres, .grid3, .grid3.g2 { grid-template-columns:1fr; } .grid3 .a2, .grid3 .a3 { grid-column:auto; } }
   @media (max-width:700px) { .grid3.g4 { grid-template-columns:1fr; } }
   .chart { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:14px; min-width:0; }
   .chart h4 { margin:0; font-size:14px; } .chart .nota { color:var(--muted); font-size:12px; }
   .vbars { display:flex; align-items:flex-end; gap:2px; height:140px; margin-top:12px; border-bottom:1px solid var(--line); }
   .vbars .b { flex:1; display:flex; flex-direction:column; justify-content:flex-end; height:100%; }
+  .vbars .b em { font-style:normal; font-size:10.5px; color:var(--muted); text-align:center; margin-bottom:3px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .lk + .ext { color:var(--muted); font-size:10px; margin-left:3px; }
   .vbars .b i { display:block; border-radius:4px 4px 0 0; min-height:1px; } .vbars .b:hover i { filter:brightness(1.25); }
   .vlab { display:flex; gap:2px; font-size:10.5px; color:var(--muted); margin-top:4px; }
   .vlab span { flex:1; text-align:center; overflow:hidden; white-space:nowrap; }
   /* una sola rejilla para todas las filas: las barras comparten escala aunque el texto de la derecha sea largo */
   .hbars { margin-top:10px; display:grid; grid-template-columns:minmax(0,42%) minmax(24px,1fr) auto; gap:9px 8px; align-items:center; font-size:12.5px; }
   .hbars .r { display:contents; }
+  .hpar { display:grid; grid-template-columns:1fr 1fr; column-gap:32px; } @media (max-width:900px) { .hpar { grid-template-columns:1fr; } }
   .hbars .r span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* fotos pequeñas (carteles y caras) en algunos bloques: no cambian el tamaño de la fila más de lo justo */
   .nm { display:flex !important; align-items:center; gap:7px; min-width:0; }
@@ -683,7 +713,7 @@ const variante = () => {  // la categoría elegida: {tipo, mapa, paises_url}
 const mapaDe = k => { if (MODO === 'web' && WV && k === WV.tipo) return {[k]: WV.mapa}; const v = k === VISTA && variante(); return v ? {[k]: v.mapa} : ST.mapa; };
 const urlsDe = k => { if (MODO === 'web' && WV && k === WV.tipo) return WV.paises_url || {}; const v = k === VISTA && variante(); return v ? (v.paises_url || {}) : ((ST.paises_url || {})[k] || {}); };
 let ST = null, VISTA = 'todo', MAPA_TIPO = 'todo', MAPA_EST = 'vistas', ANIO = null, MUNDO = null, stPoll = null;
-const nfmt = n => Number(n).toLocaleString('es-ES');
+const nfmt = n => Number(n).toLocaleString('es-ES', {useGrouping: 'always'});  // 4092 → 4.092 (es-ES no agrupa los de 4 cifras)
 const mezcla = (c, t) => `color-mix(in oklab, var(--${c}) ${Math.round(12 + 88 * t)}%, var(--panel2))`;
 const ESTADOS = {vistas: 'Vistas o empezadas', terminadas: 'Terminadas', siguiendo: 'Siguiendo', pendientes: 'Pendientes', favoritas: 'Favoritas', todas: 'Todo'};
 const estadosDe = t => t === 'pelis' ? ['vistas', 'pendientes', 'favoritas', 'todas'] : Object.keys(ESTADOS);
@@ -705,13 +735,21 @@ async function estadisticas() {
 }
 async function recalcular() { await fetch('/api/estadisticas', {method: 'POST'}); ST = null; estadisticas(); }
 
-const ESTRECHO = () => matchMedia('(max-width:700px)').matches;
 const AYUDA_MAPA = matchMedia('(pointer:coarse)').matches ? 'pellizca para acercar, arrastra para moverte, toca un país para ver qué tienes de él'
   : 'rueda para acercar, arrastra para moverte, doble clic para volver';
 // prueba: «por web» (Dixmax con todo por tipo; Letterboxd, Serializd y AniList con lo suyo)
-let MODO = localStorage.getItem('stModo') || 'tipo', WEB = 'dx', WTIPO = 'pelis', WCAT = 'todas', WV = null;
+let MODO = localStorage.getItem('stModo') || 'tipo', WEB = 'dx', WTIPO = 'todo', WCAT = 'todas', WV = null;
+// lo elegido en cada web (tipo y categoría) mientras la app está abierta: al volver a una web, sale como la dejaste
+const WMEM = {};
+function cambiaWeb(w) {
+  WMEM[WEB] = [WTIPO, WCAT];
+  WEB = w;
+  [WTIPO, WCAT] = WMEM[w] || ['todo', 'todas'];
+  pintaStats();
+}
 const CATS = {todas: 'Todas', real: 'Imagen real', animacion: 'Animación', anime: 'Anime'};
 const WEB_NOM = {dx: 'Dixmax', lb: 'Letterboxd', sz: 'Serializd', al: 'AniList'};
+const nomTipo = t => WEB === 'al' && t === 'anime' ? 'Series' : TIPO[t][0];  // en AniList todo es anime: Películas y Series
 function pintaWeb() {
   const s = ST, W = s.webs || {};
   const webs = Object.keys(WEB_NOM).filter(w => W[w]);
@@ -721,68 +759,144 @@ function pintaWeb() {
   // categorías: todas, imagen real, animación, anime (las que tenga esta web para este tipo)
   const catsW = Object.keys(CATS).filter(k => W[WEB][k === 'todas' ? WTIPO : WTIPO + '.' + k]);
   if (!catsW.includes(WCAT)) WCAT = 'todas';
-  $('stSel').innerHTML = webs.map(w => `<button class="${w === WEB ? 'on' : ''}" style="--c:var(--${w})" onclick="WEB='${w}';pintaStats()">${WEB_NOM[w]}</button>`).join('');
+  $('stSel').innerHTML = webs.map(w => `<button class="${w === WEB ? 'on' : ''}" style="--c:var(--${w})" onclick="cambiaWeb('${w}')">${WEB_NOM[w]}</button>`).join('');
   const X = W[WEB][WCAT === 'todas' ? WTIPO : WTIPO + '.' + WCAT], c = WEB;
   const de = X.de, src = de ? (de[0] ? (s.cats[de[0]] || {}) : s) : null;
   WV = de && de[0] ? {tipo: de[1], mapa: (src.mapa || {})[de[1]], paises_url: (src.paises_url || {})[de[1]]} : null;
-  VISTA = MAPA_TIPO = de ? de[1] : 'todo';
+  VISTA = MAPA_TIPO = de ? de[1] : WEB === 'al' ? 'anime' : 'todo';  // AniList: su mapa, el del anime
   // lo común, con el color, las fotos y los enlaces de esta web (sin «saga entera» en Dixmax ni Serializd)
-  const deWeb = b => Object.assign({}, b, {c, datos: b.forma === 'columnas' ? b.datos : b.datos.map(x => {
-    const y = Object.assign({}, x, {img: (x.imgs && x.imgs[WEB]) || x.img});
-    if (b.id === 'sagas' && (WEB === 'dx' || WEB === 'sz')) delete y.u;
+  // los enlaces, a la página de esta web (si no la tiene en esta web, sin enlace: nunca a otra web)
+  // todo enlaza a su página en esta web (títulos, géneros, personas, estudios…); si esta web no la tiene, sin enlace
+  const uWeb = y => { const u = (y.us && y.us[WEB]) || y.u; return u && HOST_WEB[WEB].test(u) ? u : null; };
+  const uDato = y => (y.uw && y.uw[WEB]) || uWeb(y);  // uw: la de esta web (géneros en Dixmax…); si no la tiene, sin enlace
+  const deWeb = b0 => { const b = b0.pw ? Object.assign({}, b0, b0.pw[WEB] || {}) : b0; return Object.assign({}, b, {c, datos: b.forma === 'columnas' ? b.datos.map(([k, v, u]) => [k, v, u && HOST_WEB[WEB].test(u) ? u : null]) : b.datos.map(x => {
+    const y = Object.assign({}, x, {img: (x.imgs && x.imgs[WEB]) || x.img, u: uDato(x)});
+    if (x.lista) y.lista = x.lista.map(z => Object.assign({}, z, {u: uWeb(z)}));
     return y;
-  })});
-  let h = (tiposW.length > 1 ? `<div class="chips durs">` + tiposW.map(t => `<span class="chip ${t === WTIPO ? 'on' : ''}" onclick="WTIPO='${t}';WCAT='todas';pintaStats()">${TIPO[t][0]}</span>`).join('') + '</div>' : '') +
+  })}); };
+  // lo propio de esta web con los mismos nombres que en la vista por tipo (mismas tablas en el mismo sitio)
+  const PROP = {notas: '_notas', favs: '_fav', anio: '_anio', top: '_mas', lista: '_lista', mas: '_vmas', menos: '_vmenos'};
+  const propio = k => X.propios.find(b => b.id.endsWith(PROP[k]));
+  let h = (tiposW.length > 1 ? `<div class="chips durs">` + tiposW.map(t => `<span class="chip ${t === WTIPO ? 'on' : ''}" onclick="WTIPO='${t}';WCAT='todas';pintaStats()">${nomTipo(t)}</span>`).join('') + '</div>' : '') +
     (catsW.length > 1 ? `<div class="chips durs cats">` + catsW.map(k => `<span class="chip ${k === WCAT ? 'on' : ''}" onclick="WCAT='${k}';pintaStats()">${k === 'todas' ? 'Todas' : CATS[k]}<b>${esc((W[WEB][k === 'todas' ? WTIPO : WTIPO + '.' + k].resumen[0] || {}).v || '')}</b></span>`).join('') + '</div>' : '');
   h += `<div class="stiles">` + X.resumen.map(x => `<div class="stile ${c}"><div class="v">${esc(x.v)}</div><div class="t">${esc(x.t)}</div></div>`).join('') + '</div>';
-  h += `<h3 class="sttit">Tus datos en ${WEB_NOM[WEB]}</h3><div class="grid3">` +
-    // 3 columnas: notas, favoritas y más vistas arriba; por año (doble) y tu lista abajo
-    ORDEN_W.map(k => X.propios.find(b => b.id.endsWith(k))).filter(Boolean).map(b => bloque(deWeb(b), b.id.endsWith('_anio') ? 2 : 1)).join('') + '</div>';
   const B = de ? Object.fromEntries(((src.tipos || {})[de[1]] || {bloques: []}).bloques.filter(Boolean).map(b => [b.id, b])) : {};
   if (X.comunes.includes('_todo')) {
-    const sf = [s.sagas, s.franquicias].filter(Boolean);
-    h += `<h3 class="sttit">Lo que has visto</h3><div class="grid3">` +
-      tarjeta('¿De dónde es lo que ves?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA, `<div class="chips" id="mapaTipos"></div><div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 3) +
-      sf.map(b => bloque(deWeb(b), sf.length === 1 ? 3 : b.ancho)).join('') + '</div>';
-  } else if (X.comunes.length) {
-    h += secciones(de[1], X.comunes.map(k => B[k]).filter(Boolean), b => bloque(deWeb(b), b.ancho));
+    // «Todo»: como en la vista por tipo (mapa, sagas y curiosidades), con tus datos de esta web debajo del mapa
+    h += `<div class="grid3">` + tarjeta('¿De dónde es lo que ves?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA,
+      `<div class="chips" id="mapaTipos"></div><div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 3) + '</div>';
+    // lo más destacado de cada tipo que hay en esta web, en columnas (igual que «Todo» por tipo)
+    const cols = tiposW.filter(t => t !== 'todo').map(t => {
+      const Y = W[WEB][t], d = Y.de, sc = d && d[0] ? (s.cats[d[0]] || {}) : s;
+      return [t, Y, (((sc.tipos || {})[d ? d[1] : t] || {}).bloques || []).filter(b => b && b.dest && !(b.pw && !b.pw[WEB]))];
+    }).filter(([, , bs]) => bs.length);
+    if (cols.length) h += `<h3 class="sttit">Lo más visto de cada tipo</h3><div class="tres" style="--n:${cols.length}">` + cols.map(([t, Y, bs]) =>
+      `<div class="col"><div class="colhead" style="--c:var(--${c})" onclick="WTIPO='${t}';WCAT='todas';pintaStats()"><b>${nomTipo(t)}</b>` +
+      `<span>${esc((Y.resumen[0] || {}).v || '')}</span><a>ver todo →</a></div>` +
+      bs.map(b => bloque(Object.assign(deWeb(b), {nota: ''}), 1)).join('') + '</div>').join('') + '</div>';
+    h += `<h3 class="sttit">Tus datos en ${WEB_NOM[WEB]}</h3><div class="grid3">` +
+      ORDEN_W.map(k => X.propios.find(b => b.id.endsWith(k))).filter(Boolean).map(b => bloque(deWeb(b), b.id.endsWith('_anio') ? 2 : 1)).join('') + '</div>';
+    const sg = 'sagas' in X ? X.sagas : s.sagas;  // en cada web, solo lo que hay en ella
+    if (sg) h += `<h3 class="sttit">Sagas</h3><div class="grid3">` + bloque(deWeb(sg), 3) + '</div>';
+    const grupos = ['lb', 'sz', 'al', 'dx'].map(k => s.curiosidades.filter(x => x.c === k)), mezcla = [];
+    for (let i = 0; mezcla.length < 16 && grupos.some(g => g[i]); i++) grupos.forEach(g => g[i] && mezcla.length < 16 && mezcla.push(g[i]));
+    h += curiosidades(WEB === 'al' ? s.curiosidades.filter(x => x.c === 'al') : mezcla);
+  } else {
+    Object.keys(PROP).forEach(k => { const b = propio(k); if (b) B[k] = Object.assign({}, b, {id: k, ancho: k === 'anio' ? 2 : 1}); else delete B[k]; });
+    // sagas: las de esta web (Letterboxd sin series, AniList solo su anime…)
+    if ('sagas' in X) { if (X.sagas) B.sagas = Object.assign({}, X.sagas, {id: 'sagas', ancho: (B.sagas || X.sagas).ancho}); else delete B.sagas; }
+    h += secciones(de[1], Object.values(B).filter(b => b.id in PROP || b.id === 'sagas' && X.sagas || X.comunes.includes(b.id) && !(b.pw && !b.pw[WEB])), b => bloque(deWeb(b), b.ancho));
+    // curiosidades del tipo (las mismas que en la vista por tipo; con una categoría elegida, no)
+    if (WCAT === 'todas') h += curiosidades(s.curiosidades.filter(x => x.c === TIPO[de[1]][1]));
   }
   $('stCuerpo').innerHTML = h;
-  if (X.comunes.length) { pintaMapaChips(); pintaMapa(); }
+  indice();
+  pintaMapaChips(); pintaMapa();
 }
+// «Ir a»: una fila con las secciones de lo que se ve, para saltar a cada una (se queda arriba al bajar)
+function indice() {
+  const ts = [...document.querySelectorAll('#stCuerpo h3.sttit')];
+  if (ts.length < 3) return;
+  const nav = document.createElement('div');
+  nav.className = 'stnav';
+  nav.style.top = (document.querySelector('header') || {offsetHeight: 0}).offsetHeight + 'px';
+  ts.forEach(t => {
+    const b = document.createElement('span');
+    b.className = 'chip';
+    b.textContent = t.textContent;
+    b.onclick = () => window.scrollTo({top: t.getBoundingClientRect().top + scrollY - nav.offsetHeight - parseInt(nav.style.top) - 8, behavior: 'smooth'});
+    nav.append(b);
+  });
+  $('stCuerpo').prepend(nav);
+}
+// de qué web es un enlace (para avisar cuando lleva a otra: «↗ Letterboxd»)
+const fuente = u => [['letterboxd', 'Letterboxd'], ['boxd.it', 'Letterboxd'], ['themoviedb', 'TMDB'], ['anilist', 'AniList'],
+  ['serializd', 'Serializd'], ['playmax', 'Dixmax']].find(([h]) => u.includes(h))?.[1] || '';
+const HOST_WEB = {dx: /^https:\/\/(playmax\.mx|dixmax)/, lb: /^https:\/\/(letterboxd\.com|boxd\.it)\//, sz: /^https:\/\/www\.serializd\.com\//, al: /^https:\/\/anilist\.co\//};
 const ORDEN_W = ['_notas', '_fav', '_mas', '_anio', '_lista'];
 // estadísticas de cada tipo agrupadas por tema, siempre en el mismo orden; dentro de cada grupo, las tablas parecidas juntas
-const SECC_SERIES = [['Tus notas', ['notas', 'mas', 'menos']], ['Tus favoritas y tu lista', ['favs', 'estados', 'mas_eps']],
-  ['Qué ves y de dónde', ['_mapa', 'gen', 'sagas', 'temas']], ['Quién las hace', ['rep', 'red', 'dir']],
-  ['Popularidad', ['nicho', 'masivas']], ['Cuándo', ['dec']]];
+const SECC_SERIES = [['Tus notas', ['notas', 'mas', 'menos']], ['Tus favoritas y tu lista', ['favs', 'lista', 'top']],
+  ['Qué ves', ['gen', 'temas', 'sagas']], ['Quién las hace', ['rep', 'red', 'dir']],
+  ['Popularidad', ['nicho', 'masivas']], ['Cuándo', ['anio', 'dec']]];
 const SECC = {
-  pelis: [['Tus notas', ['notas', 'mas', 'menos']], ['Tus favoritas', ['favs', 'favgen', 'favdir']],
-    ['Qué ves y de dónde', ['_mapa', 'gen', 'sagas', 'idi', 'est']], ['Quién las hace', ['dir', 'dirpct', 'mejordir', 'cast']],
+  pelis: [['Tus notas', ['notas', 'mas', 'menos']], ['Tus favoritas y tu lista', ['favs', 'lista', 'top', 'favgen', 'favdir']],
+    ['Qué ves', ['gen', 'temas', 'idi', 'est', 'sagas']], ['Quién las hace', ['dir', 'dirpct', 'mejordir', 'cast']],
     ['Popularidad y taquilla', ['nicho', 'masivas', 'caras', 'taquilla', 'negocio', 'fracasos']], ['Cuándo', ['anio', 'dur', 'dec']]],
   series: SECC_SERIES, anime: SECC_SERIES};
 function secciones(tipo, bloques, pinta) {
   const B = Object.fromEntries(bloques.filter(Boolean).map(b => [b.id, b]));
-  const grupos = (SECC[tipo] || []).map(([t, ids]) => [t, ids.filter(k => k === '_mapa' || B[k])]);
+  if (B.sagas) B.sagas = Object.assign({}, B.sagas, {ancho: 3});  // siempre a lo ancho (pelis, series o todo)
+  const grupos = (SECC[tipo] || []).map(([t, ids]) => [t, ids.filter(k => B[k])]);
   const resto = Object.keys(B).filter(k => !grupos.some(([, ids]) => ids.includes(k)));
   if (resto.length) grupos.push(['Más', resto]);
-  // por web, tus notas y favoritas ya están arriba («Tus datos en …»): aquí queda tu nota frente a la gente
-  return grupos.filter(([, ids]) => ids.length).map(([t, ids]) =>
-    `<h3 class="sttit">${t === 'Tus notas' && !B.notas ? 'Tu nota frente a la gente' : t}</h3><div class="grid3">` + ids.map(k => k === '_mapa' ? tarjeta('¿De dónde es?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA, `<div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 2) : pinta(B[k])).join('') + '</div>').join('');
+  // el mapa, el primero y a lo ancho (igual que en «Todo»)
+  return `<div class="grid3">` + tarjeta('¿De dónde es?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA, `<div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 3) + '</div>' +
+    grupos.filter(([, ids]) => ids.length).map(([t, ids]) => `<h3 class="sttit">${t}</h3>` + rejilla(ids.map(k => B[k]), pinta)).join('');
+}
+// tarjetas de una sección sin huecos: las de todo el ancho (sagas), aparte; si son 2 o 4 normales, en dos columnas
+// (dos filas llenas en vez de una fila a medias); si no, en tres y llenaFilas estira lo que falte
+function rejilla(bs, pinta) {
+  const anchas = bs.filter(b => b.ancho >= 3), resto = bs.filter(b => b.ancho < 3);
+  const dos = resto.length && resto.every(b => b.ancho === 1) && [2, 4].includes(resto.length);
+  return (resto.length ? `<div class="grid3${dos ? ' g2' : ''}">` + resto.map(pinta).join('') + '</div>' : '') +
+    (anchas.length ? `<div class="grid3">` + anchas.map(pinta).join('') + '</div>' : '');
 }
 function cambiaModo(m) { MODO = m; localStorage.setItem('stModo', m); pintaStats(); }
-// rejillas sin huecos: si la última fila no se llena, su última tarjeta se estira hasta el final (en el PC;
-// en el móvil hay una sola columna). Se vuelve a hacer al cambiar el tamaño de la ventana.
+// rejillas sin huecos (en el PC; en el móvil hay una sola columna): cada fila que no se llena estira una de sus
+// tarjetas (mejor una gráfica que una lista) hasta completarla. Se vuelve a hacer al cambiar el tamaño de la ventana.
 function llenaFilas() {
   document.querySelectorAll('#vStats .grid3').forEach(g => {
     const kids = [...g.children];
-    kids.forEach(c => { if (c.dataset.est) { c.style.gridColumn = ''; delete c.dataset.est; } });
+    kids.forEach(c => {
+      if (c.dataset.est) { c.style.gridColumn = ''; delete c.dataset.est; }
+      const par = c.querySelector(':scope > .hpar');  // deshacer el reparto en dos columnas
+      if (par) { const hb = document.createElement('div'); hb.className = 'hbars'; par.querySelectorAll(':scope > .hbars').forEach(h => hb.append(...h.children)); par.replaceWith(hb); }
+    });
     const cols = getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length;
     if (cols < 2 || !g.clientWidth || !kids.length) return;
-    const ancho = (g.clientWidth + 12) / cols, top = Math.max(...kids.map(c => c.offsetTop));
-    const fila = kids.filter(c => Math.abs(c.offsetTop - top) < 4).sort((x, y) => x.offsetLeft - y.offsetLeft);
+    const ancho = (g.clientWidth + 12) / cols;
     const span = c => Math.max(1, Math.round((c.offsetWidth + 12) / ancho));
-    const usado = fila.reduce((n, c) => n + span(c), 0), ult = fila[fila.length - 1];
-    if (usado < cols) { ult.style.gridColumn = `span ${span(ult) + cols - usado}`; ult.dataset.est = 1; }
+    const filas = [];
+    [...kids].sort((x, y) => x.offsetTop - y.offsetTop || x.offsetLeft - y.offsetLeft).forEach(c => {
+      const f = filas.find(f => Math.abs(f[0].offsetTop - c.offsetTop) < 4);
+      f ? f.push(c) : filas.push([c]);
+    });
+    const peso = c => c.querySelector(':scope > .vbars') ? 3 : c.querySelector(':scope > .hbars') ? 2 : 1;
+    filas.forEach(fila => {
+      const usado = fila.reduce((n, c) => n + span(c), 0);
+      if (usado >= cols) return;
+      const c = fila.reduce((a, b) => peso(b) >= peso(a) ? b : a);
+      c.style.gridColumn = `span ${span(c) + cols - usado}`; c.dataset.est = 1;
+    });
+    // barras a todo el ancho: en dos columnas, para que no queden barras larguísimas
+    kids.forEach(c => {
+      const hb = c.querySelector(':scope > .hbars'), rs = hb ? [...hb.children] : [];
+      if (span(c) < cols || cols < 3 || rs.length < 6) return;
+      const par = document.createElement('div'), mitad = Math.ceil(rs.length / 2);
+      par.className = 'hpar';
+      [rs.slice(0, mitad), rs.slice(mitad)].forEach(xs => { const h2 = document.createElement('div'); h2.className = 'hbars'; h2.append(...xs); par.append(h2); });
+      hb.replaceWith(par);
+    });
   });
 }
 let _llenaT = null;
@@ -811,18 +925,18 @@ function pintaStats() {
         // sin subtítulo: así las tres columnas quedan alineadas (la explicación está en la pestaña de cada tipo)
         t.bloques.filter(b => b.dest).map(b => bloque(Object.assign({}, b, {nota: ''}), 1)).join('') + '</div>';
     }).join('') + '</div>';
-    let g3 = `<div class="grid3">` + tarjeta('¿De dónde es lo que ves?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA,
-      `<div class="chips" id="mapaTipos"></div><div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 3);
+    const mapa = `<div class="grid3">` + tarjeta('¿De dónde es lo que ves?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA,
+      `<div class="chips" id="mapaTipos"></div><div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 3) + '</div>';
+    let g3 = `<h3 class="sttit">Cuándo lo ves</h3><div class="grid3">`;
     const anios = Object.keys(s.anios || {});
     if (anios.length) g3 += tarjeta('Tu año', '', `<div class="chips" id="anioChips"></div><div id="anioBox"></div>`, 3);
     g3 += tarjeta('¿Cuándo ves series y anime?', 'episodios por día y hora en que los marcaste (sin los marcados de golpe)', calor(s.semana), 3) + '</div>';
-    h += ESTRECHO() ? g3 + cols : cols + g3;
+    // mismo orden en el PC y en el móvil: de dónde es, lo más visto de cada tipo, sagas, cuándo y curiosidades
+    const sf = [s.sagas].filter(Boolean);
+    h += mapa + `<h3 class="sttit">Lo más visto de cada tipo</h3>` + cols + (sf.length ? `<h3 class="sttit">Sagas</h3><div class="grid3">` + sf.map(b => bloque(b, sf.length === 1 ? 3 : b.ancho)).join('') + '</div>' : '') + g3;
     // selección variada: se van alternando pelis, series, anime y lo general (16 tarjetas)
     const grupos = ['lb', 'sz', 'al', 'dx'].map(c => s.curiosidades.filter(x => x.c === c)), mezcla16 = [];
     for (let i = 0; mezcla16.length < 16 && grupos.some(g => g[i]); i++) grupos.forEach(g => g[i] && mezcla16.length < 16 && mezcla16.push(g[i]));
-    // sagas (todo junto) y franquicias, en una fila: 2/3 + 1/3 (o la que haya, a lo ancho)
-    const sf = [s.sagas, s.franquicias].filter(Boolean);
-    if (sf.length) h += `<div class="grid3">` + sf.map(b => bloque(b, sf.length === 1 ? 3 : b.ancho)).join('') + '</div>';
     h += curiosidades(mezcla16);
   } else {
     // Películas y Series: todas, imagen real, animación, anime (las mismas que en la vista por web)
@@ -838,6 +952,7 @@ function pintaStats() {
   h += `<div class="avisos">${(s.avisos || []).map(a => `<div>${esc(a)}</div>`).join('')}
     <div>Con los datos de la revisión del ${esc(s.calculado)} · <a href="#" onclick="recalcular();return false">recalcular</a></div></div>`;
   $('stCuerpo').innerHTML = h;
+  indice();
   pintaMapaChips();
   pintaMapa();
   if (!T && Object.keys(s.anios || {}).length) pintaAnio();
@@ -852,7 +967,8 @@ function pintaMapaChips() {
 }
 
 // enlace a la web que filtra ese dato (core/enlaces_stats.py): Letterboxd para pelis, Serializd para series, AniList para anime
-const lk = (u, t) => u ? `<a class="lk" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>` : esc(t);
+const lk = (u, t, ext) => u ? `<a class="lk" href="${esc(u)}" target="_blank" rel="noopener"${ext ? ` title="se abre en ${esc(ext)}"` : ''}>${esc(t)}</a>` +
+  (ext ? `<small class="ext" title="se abre en ${esc(ext)}">↗</small>` : '') : esc(t);
 // nombre con su foto pequeña (si el bloque tiene fotos; las que no tienen, un hueco igual para que todo quede alineado)
 const CARAS = new Set(['dir', 'cast', 'favdir', 'mejordir', 'dirpct', 'rep']);
 // sagas: el nombre abre su ventana (verSaga) en vez de llevar fuera
@@ -866,10 +982,15 @@ function verSaga(i) {
   const grupos = [...new Set(x.lista.map(y => y.g))];
   const fila = y => {
     const img = y.img ? `<img class="th" src="${esc(y.img)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">` : `<i class="th"></i>`;
-    return `<li class="${y.v ? 'v' : ''}"><span class="ok">${y.v ? '✓' : '·'}</span>${img}` +
-      `<a href="${esc(y.u)}" target="_blank" rel="noopener">${esc(y.t)}</a><small>${y.f ? esc(y.f) + ' · ' : ''}${esc(y.y || '')}</small></li>`;
+    // a medias (series y anime): ◐ y lo que llevas, para ver qué te falta
+    return `<li class="${y.v ? 'v' : ''}${y.pr ? ' m' : ''}"${y.pr ? ` title="${esc(y.pr)}"` : ''}><span class="ok">${y.pr ? '◐' : y.v ? '✓' : '·'}</span>${img}` +
+      (y.u ? `<a href="${esc(y.u)}" target="_blank" rel="noopener">${esc(y.t)}</a>` : `<span class="tx">${esc(y.t)}</span>`) +
+      (y.pr ? `<span class="pr">${esc(y.pr)}</span>` : '') + `<small>${y.f ? esc(y.f) + ' · ' : ''}${esc(y.y || '')}</small></li>`;
   };
-  $('sagaB').innerHTML = `<div class="cab"><h2>${esc(x.k)}</h2><span>${esc(x.v)}</span></div>` +
+  const falta = x.lista.filter(y => !y.v).length, medias = x.lista.filter(y => y.pr).length;
+  const leyenda = [falta ? `· ${falta} sin ver` : '', medias ? `◐ ${medias} a medias` : ''].filter(Boolean).join('   ');
+  $('sagaB').innerHTML = `<div class="cab"><h2>${esc(x.k)}</h2><span>${esc(x.v)} · ${esc(x.det || '')}</span></div>` +
+    (leyenda ? `<div class="cab"><span>${esc(leyenda)}</span></div>` : '') +
     grupos.map(k => (grupos.length > 1 ? `<h4>${g[k]}</h4>` : '') + `<ol>${x.lista.filter(y => y.g === k).map(fila).join('')}</ol>`).join('') +
     `<div class="pie">${x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">Ver la saga entera ↗</a>` : '<span></span>'}` +
     `<button onclick="$('sagaM').classList.remove('on')">Cerrar</button></div>`;
@@ -881,27 +1002,60 @@ function nombre(b, x, conFotos) {
     const c = conFotos ? (x.img ? `<img class="th" src="${esc(x.img)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">` : '<i class="th"></i>') : '';
     return `<span class="${conFotos ? 'nm' : ''}">${c}${sagaLk(x)}</span>`;
   }
-  if (!conFotos) return `<span>${lk(x.u, x.k)}</span>`;
+  if (!conFotos) return `<span>${lk(x.u, x.k, x.ext)}</span>`;
   const c = CARAS.has(b.id) ? ' cara' : '';
   const img = x.img ? `<img class="th${c}" src="${esc(x.img)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">` : `<i class="th${c}"></i>`;
-  return `<span class="nm">${img}${x.u ? lk(x.u, x.k) : `<span class="tx">${esc(x.k)}</span>`}</span>`;
+  return `<span class="nm">${img}${x.u ? lk(x.u, x.k, x.ext) : `<span class="tx">${esc(x.k)}</span>`}</span>`;
 }
 function bloque(b, ancho) {
   let html = '';
-  if (b.forma === 'barras') {
+  if (b.forma === 'barras' && (b.id === 'lista' || b.id.endsWith('_lista'))) {
+    html = dona(b);
+  } else if (b.forma === 'barras' && b.datos.length <= 4 && !b.datos.some(x => x.lista)) {
+    const max = Math.max(1, ...b.datos.map(x => x.n));
+    html = `<div class="kpis">` + b.datos.map(x => `<div class="kp"${x.e && x.e.length ? ` data-tip="${esc(x.e.join(' · '))}"` : ''}>` +
+      `<b>${esc(x.v || nfmt(x.n))}</b><span>${esc(x.k)}</span><div class="kt"><i style="width:${100 * x.n / max}%;background:var(--${b.c})"></i></div></div>`).join('') + '</div>';
+  } else if (b.forma === 'barras') {
     const max = Math.max(...b.datos.map(x => x.n)), fotos = b.datos.some(x => x.img);
-    html = `<div class="hbars">` + b.datos.map(x => `<div class="r" data-tip="${esc(x.k)}: ${esc(x.v || x.n)}${x.e && x.e.length ? '\n' + esc(x.e.join(' · ')) : ''}">${nombre(b, x, fotos)}<i style="width:${100 * x.n / max}%;background:var(--${b.c})"></i><span>${esc(x.v || x.n)}</span></div>`).join('') + '</div>';
+    html = `<div class="hbars">` + b.datos.map(x => `<div class="r" data-tip="${esc(x.k)}: ${esc(x.det || x.v || x.n)}${x.e && x.e.length ? '\n' + esc(x.e.join(' · ')) : ''}">${nombre(b, x, fotos)}<i style="width:${x.p != null ? x.p : 100 * x.n / max}%;background:var(--${b.c})"></i><span>${esc(x.v || x.n)}</span></div>`).join('') + '</div>';
   } else if (b.forma === 'columnas') {
     const max = Math.max(1, ...b.datos.map(d => d[1])), cada = Math.ceil(b.datos.length / 12);
+    const cifra = v => b.datos.length <= 12 && v ? `<em>${nfmt(v)}</em>` : '';
+    const alto = v => (b.datos.length <= 12 ? 84 : 100) * v / max;  // hueco arriba para la cifra
     html = `<div class="vbars">` + b.datos.map(([k, v, u]) => u
-      ? `<a class="b" href="${esc(u)}" target="_blank" rel="noopener" data-tip="${esc(k)}: ${nfmt(v)}"><i style="height:${100 * v / max}%;background:var(--${b.c})"></i></a>`
-      : `<div class="b" data-tip="${esc(k)}: ${nfmt(v)}"><i style="height:${100 * v / max}%;background:var(--${b.c})"></i></div>`).join('') +
+      ? `<a class="b" href="${esc(u)}" target="_blank" rel="noopener" data-tip="${esc(k)}: ${nfmt(v)}">${cifra(v)}<i style="height:${alto(v)}%;background:var(--${b.c})"></i></a>`
+      : `<div class="b" data-tip="${esc(k)}: ${nfmt(v)}">${cifra(v)}<i style="height:${alto(v)}%;background:var(--${b.c})"></i></div>`).join('') +
       `</div><div class="vlab">` + b.datos.map(([k], i) => `<span>${i % cada ? '' : esc(k)}</span>`).join('') + '</div>';
   } else {  // lista
     const fotos = b.datos.some(x => x.img);
     html = `<ol class="mini">` + b.datos.map(x => `<li${x.d ? ` data-tip="${esc(x.d)}"` : ''}>${nombre(b, x, fotos)}<b>${esc(x.v)}</b></li>`).join('') + '</ol>';
   }
   return tarjeta(b.titulo, b.nota, html, ancho);
+}
+// «Tu lista»: partes de un total (vistas, viendo, pendientes, abandonadas) en un anillo con su leyenda; las favoritas
+// van aparte porque son parte de las vistas. Con pelis y series (Dixmax y AniList en «Todo»), un anillo para cada una.
+function dona(b) {
+  const grupos = {};
+  b.datos.forEach(x => {
+    const m = x.k.match(/^(Pelis|Series) (.+)$/), g = m ? m[1] : '', k = m ? m[2][0].toUpperCase() + m[2].slice(1) : x.k;
+    (grupos[g] = grupos[g] || []).push(Object.assign({}, x, {k}));
+  });
+  const n = Object.keys(grupos).length;
+  return `<div class="donas${n === 1 ? ' uno' : ''}">` + Object.entries(grupos).map(([g, xs]) => {
+    const fav = xs.find(x => /^favorit/i.test(x.k)), seg = xs.filter(x => x !== fav), vistas = seg.find(x => /^vist/i.test(x.k));
+    const tot = seg.reduce((a, x) => a + x.n, 0) || 1, col = i => mezcla(b.c, 1 - i * 0.24);
+    let ac = 0;
+    const arcos = seg.map((x, i) => {
+      const p = 100 * x.n / tot, l = Math.max(p - (seg.length > 1 ? 0.8 : 0), 0.1);
+      const a = `<circle r="40" cx="50" cy="50" pathLength="100" stroke="${col(i)}" stroke-dasharray="${l} ${100 - l}" stroke-dashoffset="${-ac}"><title>${esc(x.k)}: ${nfmt(x.n)}</title></circle>`;
+      ac += p;
+      return a;
+    }).join('');
+    return `<div class="dona"><svg class="dn" viewBox="0 0 100 100"><g transform="rotate(-90 50 50)" fill="none" stroke-width="15">${arcos}</g>` +
+      `<text x="50" y="50" text-anchor="middle" class="dt">${nfmt(tot)}</text><text x="50" y="62" text-anchor="middle" class="ds">${g ? esc(g.toLowerCase()) : 'en tu lista'}</text></svg>` +
+      `<div class="dley"><ul>` + seg.map((x, i) => `<li><i style="background:${col(i)}"></i><span>${esc(x.k)}</span><b>${nfmt(x.n)}</b><small>${Math.round(100 * x.n / tot)} %</small></li>`).join('') + '</ul>' +
+      (fav ? `<div class="dfav">♥ <b>${nfmt(fav.n)}</b> favoritas${vistas && vistas.n ? ` · ${Math.round(100 * fav.n / vistas.n)} % de las vistas` : ''}</div>` : '') + '</div></div>';
+  }).join('') + '</div>';
 }
 function curiosidades(xs) {
   if (!xs.length) return '';

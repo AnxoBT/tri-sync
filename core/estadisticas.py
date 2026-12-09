@@ -11,11 +11,10 @@ Qué se cuenta y de dónde (sin sumar dos veces lo mismo):
 """
 import re
 from collections import Counter, defaultdict
-from urllib.parse import quote
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from .config import cache_json, rules, save_cache
+from .config import cache_json, env, rules, save_cache
 
 TZ = ZoneInfo("Europe/Madrid")
 DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
@@ -35,6 +34,7 @@ GENEROS = {"Action": "Acción", "Adventure": "Aventura", "Animation": "Animació
            "Slice of Life": "Recuentos de la vida", "Psychological": "Psicológico", "Sports": "Deportes", "Mecha": "Mecha",
            "Ecchi": "Ecchi", "Mahou Shoujo": "Chicas mágicas", "Hentai": "Hentai"}
 BASE, SALIDA = "base_stats.json", "estadisticas.json"
+NO_TIENE = {"dx": ("est", "idi", "red")}  # bloques con datos que esa web no tiene: no salen en su vista
 RT_SERIE, RT_ANIME = 42, 24  # minutos por episodio si no se sabe
 
 
@@ -224,7 +224,7 @@ def _comun(titulos):
     return texto
 
 
-def _fotos(tipos, out_sagas, vistas, P, progress, b=None):
+def _fotos(tipos, out_sagas, vistas, P, progress, b=None, al_peli=None):
     """Fotos pequeñas solo en lo importante: caras de los directores y actores que más ves, y carteles de tus
     favoritas y de las sagas. Cada dato con foto lleva "img" (URL); sin red o sin foto, nada."""
     from . import imagenes
@@ -256,6 +256,39 @@ def _fotos(tipos, out_sagas, vistas, P, progress, b=None):
         if k[0] == "z":
             return {"sz": k}
         return {}
+    # el enlace de cada web (en la vista por web, cada dato lleva a la página de esa web)
+    lb_u = {str(f["tm"]): f["u"] for f in base.get("lb") or [] if f.get("tm") and f.get("u")}
+    al_de_dx = {str(k): str(v) for k, v in (base.get("anime") or {}).items()}
+    tm_serie = {v: k for k, v in serie_tm.items()}
+    DX, SZ, AL = "https://playmax.mx/x-f", "https://www.serializd.com/show/", "https://anilist.co/anime/"
+    peli_al = {str(tm): str(a) for a, tm in (al_peli or {}).items()}
+    try:  # y las demás pelis de anime: la lista de equivalencias TMDB → AniList (El viaje de Chihiro, Akira…)
+        from .anime import mapa as _mapa_anime
+        for tm, als in (_mapa_anime(lambda *a: None).get("mv") or {}).items():
+            if als:
+                peli_al.setdefault(str(tm), str(als[0]))
+    except Exception:
+        pass
+
+    def urls(k):
+        if not k:
+            return {}
+        t_, i = k[0], k[1:]
+        if t_ == "p":
+            u = {"lb": lb_u.get(i) or f"https://letterboxd.com/tmdb/{i}/"}
+            if i in peli_dx:
+                u["dx"] = DX + peli_dx[i]
+            if i in peli_al:  # pelis de anime: su ficha de AniList
+                u["al"] = AL + peli_al[i]
+            return u
+        if t_ in "sn":
+            d = i if t_ == "s" else al_dx.get(i)
+            a = i if t_ == "n" else al_de_dx.get(i)
+            return {w: v for w, v in (("dx", DX + d if d else None), ("al", AL + a if a else None),
+                                      ("sz", SZ + serie_tm[d] if d in serie_tm else None)) if v}
+        if t_ == "z":
+            return {"sz": SZ + i, **({"dx": DX + tm_serie[i]} if i in tm_serie else {})}
+        return {}
     for t, k in (("series", "t"), ("anime", "f")):
         caras += [(b, k) for b in (tipos.get(t) or {}).get("bloques") or [] if b and b["id"] in ("rep", "dir")]
     claves = [k for b in bloques for x in b.get("datos") or [] if isinstance(x, dict)
@@ -280,6 +313,10 @@ def _fotos(tipos, out_sagas, vistas, P, progress, b=None):
     for b in bloques:
         for x in b.get("datos") or []:
             for y in [x] + (x.get("lista") or [] if isinstance(x, dict) else []):
+                if isinstance(y, dict) and ("_i" in y or "_u" in y):
+                    us = urls(y.pop("_u", None) or (y["_i"] if isinstance(y["_i"], list) else [y["_i"]])[0])
+                    if us:
+                        y["us"] = us
                 if isinstance(y, dict) and "_i" in y:
                     u = next((c[k] for k in (y["_i"] if isinstance(y["_i"], list) else [y["_i"]]) if k and c.get(k)), None)
                     if u:
@@ -296,7 +333,7 @@ EST_DX = {"watched": "Vistas", "finished": "Terminadas", "watching": "Viendo", "
 EST_AL = {"COMPLETED": "Completados", "CURRENT": "Viendo", "PLANNING": "Para ver", "PAUSED": "En pausa",
           "DROPPED": "Abandonados", "REPEATING": "Repitiendo"}
 # apartados de «Lo que has visto» que ya están entre los propios de cada web (notas, favoritas, más vistas, lista)
-PROPIOS_DX = ("notas", "favs", "estados", "mas", "menos", "mas_eps")
+PROPIOS_DX = ("notas", "favs", "lista", "top", "anio", "mas", "menos")
 
 
 _SZ = {}
@@ -358,6 +395,31 @@ def _cinco(c, notas, escala, favs, anio, anio_nota, cuarto, cuarto_tit, cuarto_n
         _bloque(c + "_lista", "Tu lista", "barras", [{"k": k, "n": n, "v": _n(n), "e": []} for k, n in lista.items() if n], "", c, 1)]
 
 
+def _todo_web(c, tp, ts, resumen, nota_lista):
+    """«Todo» de una web con pelis y series (Dixmax, AniList): sus cinco apartados juntando los de pelis (tp) y
+    series (ts), con «Tu lista» separada por tipo. Igual en las dos webs."""
+    favs_t = sorted(tp[1]["datos"] + ts[1]["datos"], key=lambda x: -float(x["v"].split()[0]) if x["v"] != "♥" else 0)
+    lt = [{"k": f"Pelis {d['k'].lower()}", "n": d["n"], "v": d["v"], "e": []} for d in tp[4]["datos"]] + \
+         [{"k": f"Series {d['k'].lower()}", "n": d["n"], "v": d["v"], "e": []} for d in ts[4]["datos"]]
+    return {"resumen": resumen, "propios": [
+        _bloque(c + "_notas", "Tus notas", "columnas", [(k, a + b_) for (k, a), (_, b_) in zip(tp[0]["datos"], ts[0]["datos"])],
+                "pelis y series con cada nota", c, 1),
+        _bloque(c + "_fav", "Tus favoritas", "lista", favs_t[:10], "pelis y series", c, 1),
+        _bloque(c + "_anio", "Por año", "columnas", sorted((Counter(dict(tp[2]["datos"])) + Counter(dict(ts[2]["datos"]))).items())[-12:],
+                "pelis y episodios cada año" if c == "dx" else "pelis y series que terminaste cada año", c, 1),
+        _bloque(c + "_mas", "Las que más has visto", "lista", ts[3]["datos"][:10], "series con más episodios vistos", c, 1),
+        _bloque(c + "_lista", "Tu lista", "barras", lt, nota_lista, c, 1)]}
+
+
+def _gente(c, filas, unidad):
+    """«Te gustaron más / menos que a la gente» de una web: filas = [(dato, tu nota sobre 10, la de la gente, de dónde)]."""
+    d = sorted([(mia - g, dict(x, v=f"tú {mia:g} · {de} {g:.1f}")) for x, mia, g, de in filas if mia and g], key=lambda t: t[0])
+    return [_bloque(c + "_vmas", "Te gustaron más que a la gente", "lista", [x for k, x in d[::-1] if k > 0][:8],
+                    f"{unidad} con tu nota (sobre 10) por encima de la media de la gente", c, 1),
+            _bloque(c + "_vmenos", "Te gustaron menos que a la gente", "lista", [x for k, x in d if k < 0][:8],
+                    f"{unidad} con tu nota por debajo de la media", c, 1)]
+
+
 def _media_txt(ns, escala):
     return (f"{sum(ns) / len(ns):.1f}" + (" ★" if escala == 5 else "")) if ns else "—"
 
@@ -376,11 +438,12 @@ def _r_series(vistas, viendo, pend, favs, eps, notas, escala):
 
 
 def _webs(b, ra, resumen_todo, es_an, ok_p=lambda t: True, ok_s=lambda x: True, rt=lambda t: 0, paises=lambda t: (),
-          al_meta=lambda i: {}, variante=False):
+          al_meta=lambda i: {}, variante=False, gente_p=lambda t: None, gente_s=lambda t: None):
     """Vista «por web»: lo de cada web con sus propios datos. Para el mismo tipo, las mismas casillas y apartados en todas:
     pelis (Dixmax, Letterboxd, AniList): vistas, pendientes, favoritas, nota media, horas y países;
     series y anime (Dixmax, Serializd, AniList): vistas, viendo, pendientes, favoritas, episodios y nota media.
-    ok_p(tmdb) / ok_s(serie de Dixmax o None): si entra en la categoría que se calcula (imagen real, animación, anime)."""
+    ok_p(tmdb) / ok_s(serie de Dixmax o None): si entra en la categoría que se calcula (imagen real, animación, anime).
+    gente_p(tmdb) → nota de la gente de una peli (IMDb); gente_s(tmdb) → (nota, de dónde) de una serie o anime."""
     from collections import Counter
     from .config import cache_json
     al_de = {str(k): str(v) for k, v in (b.get("anime") or {}).items()}
@@ -406,7 +469,8 @@ def _webs(b, ra, resumen_todo, es_an, ok_p=lambda t: True, ok_s=lambda x: True, 
                                   [{"k": tit(m), "v": f"{m['r']:g}", **ip(m)} for m in sorted([m for m in vs if m.get("r")], key=lambda m: -m["r"])],
                                   "Tus mejor puntuadas", "tus notas más altas",
                                   {"Vistas": len(vs), "Pendientes": sum(1 for m in ms if m.get("st") == "watchlist"), "Favoritas": len(favs)},
-                                  "pelis")}
+                                  "pelis") +
+                _gente("dx", [({"k": tit(m), **ip(m)}, m["r"], gente_p(m.get("tmdb")), "IMDb") for m in vs if m.get("r")], "pelis")}
 
     def dx_series(xs, unidad):
         con = [x for x in xs if x["eps"]]
@@ -421,24 +485,15 @@ def _webs(b, ra, resumen_todo, es_an, ok_p=lambda t: True, ok_s=lambda x: True, 
                                   [{"k": x["t"], "v": f"{len(x['eps'])} eps", **i_s(x)} for x in sorted(con, key=lambda x: -len(x["eps"]))],
                                   "Las que más has visto", "más episodios vistos",
                                   {"Vistas": st["finished"], "Viendo": st["watching"], "Pendientes": st["watchlist"],
-                                   "Abandonadas": st["dropped"]}, unidad)}
+                                   "Abandonadas": st["dropped"]}, unidad) +
+                _gente("dx", [({"k": x["t"], **i_s(x)}, x["r"], *(gente_s(x.get("tmdb")) or (None, ""))) for x in con if x.get("r")], unidad)}
 
     w["dx"] = {"pelis": dx_pelis(pel, vis), "series": dx_series(ser["series"], "series")}
     if ser["anime"]:
         w["dx"]["anime"] = dx_series(ser["anime"], "animes")
     if not variante:  # Todo: pelis, series y anime juntos
-        tp, ts = w["dx"]["pelis"]["propios"], dx_series(todas, "series")["propios"]
-        favs_t = sorted(tp[1]["datos"] + ts[1]["datos"], key=lambda x: -float(x["v"]) if x["v"] != "♥" else 0)
-        lt = [{"k": f"Pelis {d['k'].lower()}", "n": d["n"], "v": d["v"], "e": []} for d in tp[4]["datos"]] + \
-             [{"k": f"Series {d['k'].lower()}", "n": d["n"], "v": d["v"], "e": []} for d in ts[4]["datos"]]
-        w["dx"]["todo"] = {"resumen": resumen_todo, "propios": [
-            _bloque("dx_notas", "Tus notas", "columnas", [(k, a + b_) for (k, a), (_, b_) in zip(tp[0]["datos"], ts[0]["datos"])],
-                    "pelis, series y anime con cada nota", "dx", 1),
-            _bloque("dx_fav", "Tus favoritas", "lista", favs_t[:10], "pelis, series y anime", "dx", 1),
-            _bloque("dx_anio", "Por año", "columnas", sorted((Counter(dict(tp[2]["datos"])) + Counter(dict(ts[2]["datos"]))).items())[-12:],
-                    "pelis y episodios vistos cada año", "dx", 1),
-            _bloque("dx_mas", "Las que más has visto", "lista", ts[3]["datos"][:10], "series y anime con más episodios vistos", "dx", 1),
-            _bloque("dx_lista", "Tu lista", "barras", lt, "las series incluyen el anime", "dx", 1)]}
+        w["dx"]["todo"] = _todo_web("dx", w["dx"]["pelis"]["propios"], dx_series(todas, "series")["propios"], resumen_todo,
+                                    "las series incluyen el anime")
 
     # ---------- Letterboxd ----------
     lb = b.get("lb") or []
@@ -460,7 +515,8 @@ def _webs(b, ra, resumen_todo, es_an, ok_p=lambda t: True, ok_s=lambda x: True, 
                               Counter((d[0] or "")[:4] for d in diario if d and d[0]), "pelis de tu diario cada año",
                               [it(f, f"{f['r']:g} ★") for f in sorted([f for f in vistas if f.get("r")], key=lambda f: -f["r"])],
                               "Tus mejor puntuadas", "tus notas más altas",
-                              {"Vistas": len(vistas), "Pendientes": pend, "Favoritas": len(favs)}, "pelis")}}
+                              {"Vistas": len(vistas), "Pendientes": pend, "Favoritas": len(favs)}, "pelis") +
+            _gente("lb", [(it(f, ""), f["r"] * 2, gente_p(tm(f)), "IMDb") for f in vistas if f.get("r")], "pelis")}}
 
     # ---------- Serializd: su diario y sus listas; series y anime separados como en Dixmax ----------
     dia = _sz_diario()
@@ -496,7 +552,9 @@ def _webs(b, ra, resumen_todo, es_an, ok_p=lambda t: True, ok_s=lambda x: True, 
                                       [it(t_, f"{n} eps") for t_, n in por_serie.most_common()], "Las que más has visto",
                                       "más episodios en tu diario",
                                       {"Vistas": cuenta["terminadas"], "Viendo": cuenta["watching"], "Pendientes": cuenta["watchlist"],
-                                       "Abandonadas": cuenta["dropped"]}, "series" if t == "series" else "animes")}
+                                       "Abandonadas": cuenta["dropped"]}, "series" if t == "series" else "animes") +
+                    _gente("sz", [(it(t_, ""), round(media(t_) * 2, 1), *(gente_s(t_) or (None, ""))) for t_ in nota_s],
+                           "series" if t == "series" else "animes")}
         w["sz"] = {"series": sz_tipo("series")}
         if any(tipo_tm(str(e.get("showId"))) == "anime" for e in dia):
             w["sz"]["anime"] = sz_tipo("anime")
@@ -533,12 +591,21 @@ def _webs(b, ra, resumen_todo, es_an, ok_p=lambda t: True, ok_s=lambda x: True, 
                 if pelis else
                 [{"k": nom(i), "v": f"{al[i].get('p') or 0} eps", "_i": "n" + i} for i in sorted(vistos, key=lambda i: -(al[i].get("p") or 0))],
                 "Tus mejor puntuadas" if pelis else "Las que más has visto", "tus notas más altas" if pelis else "más episodios vistos",
-                lista, "pelis" if pelis else "animes")}
+                lista, "pelis" if pelis else "animes") +
+                _gente("al", [({"k": nom(i), "_i": "n" + i}, vistos[i]["r"], (al_meta(i).get("media") or 0) / 10 or None, "AniList")
+                              for i in vistos if vistos[i].get("r")], "pelis" if pelis else "animes")}
         p_ids = [i for i in al if fmt(i) == "MOVIE"]
         a_ids = [i for i in al if fmt(i) != "MOVIE"]
-        w["al"] = {"todo": al_tipo(list(al), False), "anime": al_tipo(a_ids, False)}
+        w["al"] = {"anime": al_tipo(a_ids, False)}
         if p_ids:
             w["al"]["pelis"] = al_tipo(p_ids, True)
+        # «Todo» como el de Dixmax: pelis y series juntas, con las mismas casillas
+        todas_al = al_tipo(list(al), False)["resumen"]
+        r_ = lambda x, t: next((y["v"] for y in x["resumen"] if y["t"] == t), "0")  # noqa: E731
+        pa, sa_ = w["al"].get("pelis") or {"resumen": [], "propios": None}, w["al"]["anime"]
+        res_t = [{"t": "Películas", "v": r_(pa, "Vistas")}, {"t": "Series", "v": r_(sa_, "Vistas")},
+                 {"t": "Episodios", "v": r_(sa_, "Episodios")}] + [y for y in todas_al if y["t"] in ("Pendientes", "Favoritas", "Nota media")]
+        w["al"]["todo"] = _todo_web("al", pa["propios"] or al_tipo([], True)["propios"], sa_["propios"], res_t, "series: anime en serie, ONA, OVA y especiales")
 
     for v in w.values():
         for x in v.values():
@@ -584,6 +651,40 @@ def _bloque(id_, titulo, forma, datos, nota="", c="dx", ancho=1, dest=False):
     return {"id": id_, "titulo": titulo, "forma": forma, "datos": datos, "nota": nota, "c": c, "ancho": ancho, "dest": dest}
 
 
+def _generos(contadores, total, n=10):
+    """Géneros de cada web ({"dx": Counter, "lb": …}) como datos de barras. Fuera los que tienen todas (≥95 %, con 5 o
+    más): en el anime, «Anime» y «Animación» de Dixmax no dicen nada."""
+    out = {}
+    for w, c in contadores.items():
+        c = Counter({k: v for k, v in c.items() if not (total >= 5 and v >= 0.95 * total)})
+        if c:
+            out[w] = _barras(c, n)
+    return out
+
+
+def _por_web(bloque, datos_web, general):
+    """El bloque con los datos generales (de la web «general», la primera que los tenga) y, en "pw", los de cada web
+    para su vista por web (cada web con sus géneros)."""
+    w = next((x for x in general if datos_web.get(x)), None)
+    bloque["datos"] = datos_web[w] if w else []
+    bloque["src"] = w
+    bloque["pw"] = {x: {"datos": d} for x, d in datos_web.items() if d}
+    return bloque
+
+
+def _temas(b):
+    """Cada web con su nombre para sus etiquetas; los nanogéneros llegan como «nombre\tid» (el id va en "sz")."""
+    for w, (t, nota) in {"sz": ("Nanogéneros", "nanogéneros de Serializd"), "al": ("Etiquetas", "etiquetas de AniList")}.items():
+        if w in b["pw"]:
+            b["pw"][w].update(titulo=t, nota=nota)
+    for d in (b["pw"].get("sz") or {}).get("datos") or []:
+        d["k"], d["sz"] = d["k"].split("\t")
+        d["k"] = d["k"].strip()
+    if b.get("src") == "al":
+        b["titulo"], b["nota"] = "Etiquetas", "etiquetas de AniList"
+    return b
+
+
 def _barras(counter, n=12, ejemplos=None, fmt=None):
     return [{"k": k, "n": v, "v": fmt(v) if fmt else None, "e": (ejemplos or {}).get(k, [])[:5]} for k, v in counter.most_common(n)]
 
@@ -607,15 +708,9 @@ def _media(xs):
     return sum(xs) / len(xs) if xs else None
 
 
-# franquicias que Dixmax pone como etiqueta a pelis y series (además, las que se llaman como una saga de TMDB:
-# «Star Wars», «James Bond»…). Se pueden añadir en rules.json > estadisticas > franquicias.
 IDIOMA_PAIS = {"US": "en", "GB": "en", "CA": "en", "AU": "en", "IE": "en", "NZ": "en", "ES": "es", "MX": "es", "AR": "es",
                "CO": "es", "FR": "fr", "DE": "de", "IT": "it", "JP": "ja", "KR": "ko", "BR": "pt", "PT": "pt"}
-UNIVERSOS = {"MCU", "DC Comics", "Marvel Comics"}  # universos compartidos: sus series van en Franquicias, no en sagas
-FRANQUICIAS = {"MCU", "Star Wars", "DC Comics", "Dragon Ball", "James Bond", "Sherlock Holmes", "Pokémon", "Star Trek",
-               "Harry Potter", "Godzilla", "Transformers", "Jurassic Park", "Batman", "Spider-Man", "X-Men", "Alien",
-               "Indiana Jones", "Piratas del Caribe", "El señor de los anillos", "Matrix", "Fast & Furious", "Toy Story",
-               "Shrek", "Ben 10", "The Walking Dead", "Juego de tronos", "Monsterverse", "Pixar"} - {"Pixar"}
+UNIVERSOS = {"MCU", "DC Comics", "Marvel Comics"}  # universos compartidos: van como saga propia (MCU, DCEU), no unidos a otras
 # sagas que Wikidata no une (precuelas de otra época con otro nombre); se añaden más en rules.json > estadisticas > sagas
 SAGAS_EXTRA = [["Game of Thrones", "Juego de tronos", "House of the Dragon", "La casa del dragón",
                 "A Knight of the Seven Kingdoms", "El caballero de los Siete Reinos"]]
@@ -661,7 +756,8 @@ def calcular(progress=print, _cat=None):
     pp = metadatos.paises_pelis([m["tmdb"] for m in pelis], progress)
     plb = metadatos.paises_letterboxd([m["tmdb"] for m in pelis], progress)
     pd = metadatos.dinero([m["tmdb"] for m in vistas], progress)
-    ms = metadatos.series([s["tmdb"] for s in series if not es_anime(s)], progress)
+    ms = metadatos.series([s["tmdb"] for s in series], progress)  # también el anime: sus géneros en Serializd
+    nano = metadatos.nanogeneros([s["tmdb"] for s in series if s.get("tmdb") and s["eps"]], progress) if env("SERIALIZD_TOKEN") else {}
     # fichas de todo lo de tu AniList (para filtrar por géneros también lo que no está en Dixmax)
     ma = metadatos.anime([al_de(s) for s in ani if al_de(s)] + [int(k) for k in b.get("al") or {}], progress)
     mt = metadatos.tvmaze([s["tmdb"] for s in ser], progress)
@@ -796,7 +892,6 @@ def calcular(progress=print, _cat=None):
     # Misma saga = misma historia o derivada: secuelas, precuelas, spin-offs, historias paralelas. No las que solo
     # comparten universo (Bleach y Burn the Witch: AniList las marca «OTHER»; Daredevil y Jessica Jones).
     temas = lambda x: D(x).get("temas") or []  # noqa: E731
-    franq = FRANQUICIAS | set((rules().get("estadisticas") or {}).get("franquicias") or [])
     sg = metadatos.sagas(saga_id.values(), progress)
     con_al = [s for s in con_eps if es_anime(s) and al_de(s)]
     ra = metadatos.relaciones_anime([al_de(s) for s in con_al], progress)
@@ -925,6 +1020,16 @@ def calcular(progress=print, _cat=None):
         return (lb.get("u") if isinstance(lb, dict) else None) or f"https://letterboxd.com/tmdb/{tmdb}/"
     serie_de = {str(s_["id"]): s_ for s_ in con_eps}
     sagas_todas = []
+    # cuánto llevas de una serie: terminada = entera; si no, episodios vistos de los que tiene (Andor con la 2.ª
+    # temporada a medias no está completa)
+    hecho = lambda x: 1 if x.get("st") == "finished" else min(1, neps(x) / S(x)["eps"]) if S(x).get("eps") else 1  # noqa: E731
+
+    def progreso(x):
+        """Lo que te falta de una serie a medias, para la ventana de la saga: «15 de 24 eps» (y si la dejaste)."""
+        if hecho(x) >= 1:
+            return {}
+        return {"pr": f"{neps(x)} de {S(x)['eps']} eps" + (" · abandonada" if x.get("st") == "dropped" else ""),
+                "pf": round(hecho(x), 3)}
     for nodos in grupos.values():
         pv = [peli_de[k[1:]] for k in nodos if k[0] == "p"]
         sv = [serie_de[k[1:]] for k in nodos if k[0] == "s"]
@@ -939,11 +1044,15 @@ def calcular(progress=print, _cat=None):
         cols = sorted({k[1:] for k in nodos if k[0] == "c"})
         nodos_al = [ra[k[1:]] for k in nodos if k[0] == "a" and k[1:] in ra]
         partes = {}  # pelis / series / anime → texto de esa parte
+        fr = {}  # pelis / series / anime → parte vista (0–1); sin total conocido (en emisión), al día = 1
         if pv:
             en_col = {t for c in cols for t in (sg.get(str(saga_id.get(c))) or {}).get("p") or []}
-            tot = len(en_col | {m["tmdb"] for m in pv}) if cols else \
-                sum(1 for x in nodos_al if x["f"] == "MOVIE" and x["s"] == "FINISHED")
+            # las de la colección de TMDB y, si la saga es de anime, también sus pelis en AniList (Dragon Ball: las de la
+            # colección de Dragon Ball Super son 2, pero la saga tiene más de 20)
+            tot = max(len(en_col | {m["tmdb"] for m in pv}) if cols else 0,
+                      sum(1 for x in nodos_al if x["f"] == "MOVIE" and x["s"] == "FINISHED"))
             partes["pelis"] = f"{len(pv)} de {max(tot, len(pv))} pelis" if tot else f"{len(pv)} pelis"
+            fr["pelis"] = len(pv) / max(tot, len(pv)) if tot else 1
         sn = [x for x in sv if not es_anime(x)]
         if sn:
             wn = {k[1:] for k in nodos if k[0] == "w"}
@@ -954,14 +1063,24 @@ def calcular(progress=print, _cat=None):
                         estrenadas.add(t2)
             tot = len(estrenadas | {str(x["tmdb"]) for x in sn})
             partes["series"] = f"{len(sn)} de {tot} series" if tot > len(sn) or tot > 1 else f"{len(sn)} serie"
+            # por episodios: cada serie cuenta lo que llevas de ella (Andor con la 2.ª temporada a medias no está
+            # completa); las terminadas, enteras; las de la saga que no has empezado, 0
+            fr["series"] = sum(map(hecho, sn)) / max(tot, len(sn))
+            medias = sum(1 for x in sn if hecho(x) < 1)
+            if medias:
+                partes["series"] += f" ({medias} a medias)"
         sa = [x for x in sv if es_anime(x)]
         if sa:
             # episodios de sus series (sin los cortos chibi); si alguna sigue en emisión sin total, no hay total
-            tv = [x for x in nodos_al if x["f"] in ("TV", "ONA") and x["s"] in ("FINISHED", "RELEASING")]
-            eps_tot = None if any(not x.get("e") for x in tv) else sum(x["e"] for x in tv)
+            tv = [(k[1:], ra[k[1:]]) for k in nodos if k[0] == "a" and k[1:] in ra
+                  and ra[k[1:]]["f"] in ("TV", "ONA") and ra[k[1:]]["s"] in ("FINISHED", "RELEASING")]
             eps_v = sum(neps(x) for x in sa)
+            # las que siguen en emisión sin total cuentan lo que llevas (al día); las que no has visto, todos sus episodios
+            mios = {str(al_de(x)): neps(x) for x in sa if al_de(x)}
+            eps_tot = sum(x.get("e") or mios.get(i, 0) for i, x in tv) or None
             partes["anime"] = plural_(len(sa), "anime", "animes") + (f" · {eps_v} de {max(eps_tot, eps_v)} eps" if eps_tot
                                                                      else f" · {eps_v} eps")
+            fr["anime"] = eps_v / max(eps_tot, eps_v) if eps_tot else 1
         if extras:
             partes["anime"] = (partes.get("anime", "") + " · " if partes.get("anime") else "") +                 plural_(len(extras), "extra", "extras")  # OVAs y especiales
         ordenados = sorted(pv, key=lambda m: str(m.get("y") or "")) + sorted(sv, key=lambda x: str(x.get("y") or ""))
@@ -969,6 +1088,8 @@ def calcular(progress=print, _cat=None):
         # (Dragon Ball, no «Dragon Ball Super»)
         prim = min(pv + sv, key=lambda x: (str(x.get("y") or "9999"), x in sv))
         nombre = cols[0] if cols and prim in pv else prim["t"]
+        # sin la traducción entre paréntesis de Dixmax («Dragon Ball (Bola de Dragón)» → «Dragon Ball»)
+        nombre = re.sub(r"\s*\([^)]*\)$", "", nombre) or nombre
         primera = lambda xs: min(xs, key=lambda x: str(x.get("y") or "9999")) if xs else None  # noqa: E731
         lbc = next((plb[str(m["tmdb"])]["c"] for m in pv if isinstance(plb.get(str(m["tmdb"])), dict) and plb[str(m["tmdb"])].get("c")), None)
         # la saga entera para su ventana: cada parte con año, si la has visto y su enlace (Dixmax si la tienes ahí)
@@ -977,7 +1098,7 @@ def calcular(progress=print, _cat=None):
             fichas = (sg.get(str(saga_id.get(c_))) or {}).get("n") or {}
             for t_, (tt, yy, img) in fichas.items():
                 mio = peli_de.get(t_) or peli_dx.get(int(t_))
-                lp.append({"t": mio["t"] if mio else tt, "y": yy, "v": int(t_) in vistas_t, "img": img,
+                lp.append({"t": mio["t"] if mio else tt, "y": yy, "v": int(t_) in vistas_t, "img": img, "_u": "p" + t_,
                            "u": url_peli(mio, t_)})
         for m in pv:  # las vistas que no están en la colección (pelis de anime sin colección)
             if not any(x["v"] and x["t"] == m["t"] for x in lp) and str(m["tmdb"]) not in {
@@ -1001,29 +1122,38 @@ def calcular(progress=print, _cat=None):
             l_, a_ = nombres_w.get(t_, (None, None))
             if not x and not (a_ and a_ <= hoy):
                 continue  # aún no estrenada
-            ls.append({"t": x["t"] if x else l_, "y": (x or {}).get("y") or (a_ or "")[:4] or None, "v": bool(x),
+            ls.append({"t": x["t"] if x else l_, "y": (x or {}).get("y") or (a_ or "")[:4] or None, "v": bool(x), "_u": "z" + t_,
                        "_i": "s" + str(x["id"]) if x else "v" + l_ if l_ else None,
-                       "u": f"https://playmax.mx/x-f{x['id']}" if x else f"https://www.serializd.com/show/{t_}"})
+                       "u": f"https://playmax.mx/x-f{x['id']}" if x else f"https://www.serializd.com/show/{t_}",
+                       **(progreso(x) if x else {})})
         la = []
         ids_vistos = {str(al_de(x)) for x in sa if al_de(x)}
+        eps_mios = {str(al_de(x)): x for x in sa if al_de(x)}
         for k_ in nodos:
             if k_[0] != "a" or k_[1:] not in ra:
                 continue
             n_ = ra[k_[1:]]
             if n_["f"] not in ("TV", "MOVIE", "ONA", "OVA", "SPECIAL") or n_["s"] == "NOT_YET_RELEASED":
                 continue
-            if al_peli.get(k_[1:]) in tmdb_pv:
-                continue  # ya está en la lista de pelis
+            dup = al_peli.get(k_[1:]) in tmdb_pv  # ya está en la lista de pelis (solo sale sola, en AniList)
             mia = (b.get("al") or {}).get(k_[1:]) or {}
             visto = k_[1:] in ids_vistos or mia.get("st") in ("COMPLETED", "REPEATING") or \
                 mia.get("st") in ("CURRENT", "PAUSED") and (mia.get("p") or 0) > 0
             fmt = {"TV": "serie", "MOVIE": "peli", "ONA": "web", "OVA": "OVA", "SPECIAL": "especial"}[n_["f"]]
-            la.append({"t": (n_["t"] or ["?"])[0], "y": n_.get("a"), "v": bool(visto), "f": fmt, "_i": "n" + k_[1:],
-                       "u": f"https://anilist.co/anime/{k_[1:]}"})
+            y_ = {"t": (n_["t"] or ["?"])[0], "y": n_.get("a"), "v": bool(visto or dup), "f": fmt, "_i": "n" + k_[1:],
+                  "u": f"https://anilist.co/anime/{k_[1:]}"}
+            if dup:
+                y_["dup"] = 1
+            # a medias: episodios que llevas (Dixmax o AniList) de los que tiene
+            x_ = eps_mios.get(k_[1:])
+            llevo = neps(x_) if x_ else mia.get("p") or 0
+            if visto and n_.get("e") and n_["f"] in ("TV", "ONA") and llevo < n_["e"] and                     not (x_ and x_.get("st") == "finished") and mia.get("st") not in ("COMPLETED", "REPEATING"):
+                y_.update(pr=f"{llevo} de {n_['e']} eps", pf=round(llevo / n_["e"], 3))
+            la.append(y_)
         orden = lambda xs: sorted(xs, key=lambda x: (str(x.get("y") or "9999"), x["t"] or ""))  # noqa: E731
         sagas_todas.append({
             "lista": {"pelis": orden(lp), "series": orden(ls), "anime": orden(la)}, "ex": extras,
-            "k": nombre, "partes": partes, "pv": pv, "sn": sn, "sa": sa, "sv": sv, "ordenados": ordenados,
+            "k": nombre, "partes": partes, "fr": fr, "pv": pv, "sn": sn, "sa": sa, "sv": sv, "ordenados": ordenados,
             "tp": [m["t"] for m in ordenados if m in pv],
             "ts": [x["t"] + (f" ({x['y']})" if sum(1 for z in sv if z["t"] == x["t"]) > 1 and x.get("y") else "")
                    for x in ordenados if x in sv],
@@ -1033,6 +1163,35 @@ def calcular(progress=print, _cat=None):
             "u_series": None,
             # AniList (sus relacionados) solo si todo es anime: One Piece tiene pelis que no están ahí como tal
             "u_anime": f"https://anilist.co/anime/{al_de(primera(sa))}" if sa and not pv and not sn else None})
+
+    # universos compartidos (MCU, DCEU) como una saga más: sus pelis y series según Wikidata, con lo que te falta
+    for nom_u, u_ in metadatos.universos(progress).items():
+        pv = [m for m in vistas if str(m["tmdb"]) in u_["p"]]
+        sn = [x for x in con_eps if not es_anime(x) and str(x["tmdb"]) in u_["s"]]
+        if len(pv) + len(sn) < 2:
+            continue
+        partes, fr = {}, {}
+        if pv:
+            partes["pelis"] = f"{len(pv)} de {max(len(u_['p']), len(pv))} pelis"
+            fr["pelis"] = len(pv) / max(len(u_["p"]), len(pv))
+        if sn:
+            medias = sum(1 for x in sn if hecho(x) < 1)
+            partes["series"] = f"{len(sn)} de {max(len(u_['s']), len(sn))} series" + (f" ({medias} a medias)" if medias else "")
+            fr["series"] = sum(map(hecho, sn)) / max(len(u_["s"]), len(sn))
+        orden = lambda xs: sorted(xs, key=lambda x: (str(x.get("y") or "9999"), x["t"] or ""))  # noqa: E731
+        vp, vs = {str(m["tmdb"]): m for m in pv}, {str(x["tmdb"]): x for x in sn}
+        lp = [{"t": vp[t_]["t"] if t_ in vp else (peli_dx.get(int(t_)) or {}).get("t") or tt, "y": yy, "v": t_ in vp, "_u": "p" + t_,
+               "u": url_peli(vp.get(t_) or peli_dx.get(int(t_)), t_)} for t_, (tt, yy) in u_["p"].items()]
+        ls = [{"t": vs[t_]["t"] if t_ in vs else tt, "y": yy, "v": t_ in vs, "_u": "z" + t_,
+               "_i": "s" + str(vs[t_]["id"]) if t_ in vs else None,
+               "u": f"https://playmax.mx/x-f{vs[t_]['id']}" if t_ in vs else f"https://www.serializd.com/show/{t_}",
+               **(progreso(vs[t_]) if t_ in vs else {})}
+              for t_, (tt, yy) in u_["s"].items()]
+        ordenados = sorted(pv, key=lambda m: str(m.get("y") or "")) + sorted(sn, key=lambda x: str(x.get("y") or ""))
+        sagas_todas.append({"lista": {"pelis": orden(lp), "series": orden(ls), "anime": []}, "ex": [], "k": nom_u,
+                            "partes": partes, "fr": fr, "pv": pv, "sn": sn, "sa": [], "sv": sn, "ordenados": ordenados,
+                            "tp": [m["t"] for m in ordenados if m in pv], "ts": [x["t"] for x in ordenados if x in sn],
+                            "u_pelis": None, "u_series": None, "u_anime": None})
 
     def sagas_de(tipo):
         """Películas: solo sus pelis (2 o más). Series: solo sus series (2 o más). Anime y «Todo»: todo lo de la saga."""
@@ -1048,6 +1207,12 @@ def calcular(progress=print, _cat=None):
                       "e": x["tp"][:5] + [f"{t} (serie)" for t in x["ts"]][:4]}
             else:
                 continue
+            # cuánto llevas: en pelis y series, su parte; en anime y «Todo», la media de las partes que tiene
+            # (cada parte pesa igual: una saga de 18 pelis y un anime de 1.100 eps no se mide en unidades)
+            f_ = [x["fr"][g] for g in ({"pelis": ["pelis"], "series": ["series"]}.get(tipo) or ["pelis", "series", "anime"])
+                  if g in x["fr"]]
+            d_["p"] = round(100 * sum(f_) / len(f_)) if f_ else 100
+            d_["det"], d_["v"] = d_["v"], f"{d_['p']} %"
             pv_, sv_ = sorted(x["pv"], key=lambda m: str(m.get("y") or "")), sorted(x["sn"] + x["sa"], key=lambda s: str(s.get("y") or ""))
             if pv_ and tipo != "series":
                 d_["_i"] = "p" + str(pv_[0]["tmdb"])
@@ -1069,6 +1234,65 @@ def calcular(progress=print, _cat=None):
         return sorted(out_, key=lambda d: -d["n"])[:12]
     datos_sagas = sagas_de("pelis")
 
+    def sagas_web(grupos, fmt=None):
+        """Sagas de una web: solo las partes que hay en ella (Letterboxd, pelis; Serializd, series y anime; AniList, su
+        anime, pelis incluidas). fmt: formatos de anime que cuentan (Serializd, solo series)."""
+        out_ = []
+        for x in sagas_todas:
+            li = x["lista"]
+            lista = [dict(y, g=g) for g in grupos for y in li[g]
+                     if g != "anime" or (fmt is None or y.get("f") in fmt) and not (y.get("dup") and "pelis" in grupos)]
+            vistos = [y for y in lista if y["v"]]
+            if len(vistos) < 2:
+                continue
+            cuanto = lambda ys: sum(y.get("pf", 1) if y["v"] else 0 for y in ys) / len(ys)  # noqa: E731
+            f_, det = [], []
+            for g in grupos:
+                ys = [y for y in lista if y["g"] == g]
+                if not ys:
+                    continue
+                if g == "anime":
+                    # como en la vista por tipo: series por episodios y pelis por cuántas; OVAs y especiales salen
+                    # en la ventana pero no cuentan (One Piece tiene decenas)
+                    nv = lambda zs: sum(1 for z in zs if z["v"])  # noqa: E731
+                    tv = [y for y in ys if y.get("f") in ("serie", "web")]
+                    pe = [y for y in ys if y.get("f") == "peli"]
+                    otros = [y for y in ys if y not in tv and y not in pe]
+                    if pe:
+                        f_.append(cuanto(pe))
+                        det.append(f"{nv(pe)} de {len(pe)} pelis")
+                    if tv:
+                        f_.append(x["fr"]["anime"] if "anime" in x["fr"] else cuanto(tv))
+                        eps = re.search(r"\d+ (de \d+ )?eps", x["partes"].get("anime", ""))
+                        det.append(plural_(nv(tv), "anime", "animes") + (" · " + eps.group(0) if eps else ""))
+                    if otros and nv(otros):
+                        det.append(plural_(nv(otros), "extra", "extras"))
+                    if not f_:
+                        f_.append(cuanto(otros))
+                else:
+                    f_.append(x["fr"].get(g, cuanto(ys)))
+                    det.append(x["partes"].get(g) or f"{sum(1 for y in ys if y['v'])} de {len(ys)}")
+            p_ = round(100 * sum(f_) / len(f_)) if f_ else 100
+            d_ = {"k": x["k"], "n": len(vistos), "p": p_, "v": f"{p_} %", "det": " · ".join(det),
+                  "e": [y["t"] for y in vistos][:6], "lista": lista}
+            y0 = vistos[0]
+            i0 = y0.get("_i")[0] if isinstance(y0.get("_i"), list) else y0.get("_i")
+            d_["_i"] = (y0.get("_u") if y0["g"] == "pelis" else None) or i0
+            u = x["u_pelis"] if grupos == ["pelis"] else next((y["u"] for y in vistos if y["g"] == "anime"), None) if grupos == ["anime"] else None
+            if u:
+                d_["u"] = u
+            out_.append(d_)
+        return sorted(out_, key=lambda d: -d["n"])[:12]
+    TV_ = {"serie", "web"}
+    # por web y tipo: qué partes de la saga salen (Dixmax, como en la vista por tipo)
+    SAGAS_WEB = {"lb": {"pelis": (["pelis"],), "todo": (["pelis"],)},
+                 "sz": {"series": (["series"],), "anime": (["anime"], TV_), "todo": (["series", "anime"], TV_)},
+                 "al": {"anime": (["anime"],), "pelis": (["anime"], {"peli"}), "todo": (["anime"],)}}
+    nota_w = {"lb": "las pelis de cada saga", "sz": "las series de cada saga y su anime",
+              "al": "el anime de cada saga: series, pelis, OVAs y especiales"}
+    sagas_por_web = {w: {t: _bloque("sagas", "Sagas", "barras", d, nota_w[w], w, 2) if (d := sagas_web(*a)) else None
+                         for t, a in v.items()} for w, v in SAGAS_WEB.items()}
+
     # cuánto has visto de cada director: sus largometrajes ya estrenados según Wikidata (sin cortos ni series)
     fil = metadatos.directores([dir_id[k] for k, v in dir_largas.items() if len(v) >= 3 and k in dir_id], progress)
     dir_pct = []
@@ -1079,7 +1303,30 @@ def calcular(progress=print, _cat=None):
             dir_pct.append({"k": k, "n": round(100 * n / len(f)), "v": f"{n} de {len(f)} · {round(100 * n / len(f))} %",
                             "e": sub("d").get(k, [])[:5]})
     dir_pct = sorted(dir_pct, key=lambda x: (-x["n"], -int(x["v"].split()[0])))[:12]
-    gen_p = _es(Counter(g for m in vistas for g in P(m).get("g", [])))
+    # géneros: los de Dixmax en general; en la vista de cada web, los suyos (Letterboxd = TMDB; AniList, los del anime)
+    peli_al = {str(t): a for a, t in al_peli.items()}
+    try:
+        from .anime import mapa as _mapa_anime
+        for tm, als in (_mapa_anime(lambda *a: None).get("mv") or {}).items():
+            if als:
+                peli_al.setdefault(str(tm), str(als[0]))
+    except Exception:
+        pass
+    G_AL = lambda m: (ma.get(str(peli_al.get(str(m.get("tmdb"))))) or {}).get("g") or []  # noqa: E731
+
+    def gen_web(lista):
+        return {"dx": Counter(g for m in lista for g in D(m).get("g", [])),
+                "lb": _es(Counter(g for m in lista for g in P(m).get("g", []))),
+                "al": _es(Counter(g for m in lista for g in G_AL(m)))}
+    gw_p = gen_web(vistas)
+    # temas de cada web: los de Dixmax; en AniList, sus etiquetas (pelis de anime)
+    tw_p, ej_t = {"dx": Counter(), "al": Counter()}, defaultdict(list)
+    for m in vistas:
+        for w, ts in (("dx", D(m).get("temas") or []),
+                      ("al", (ma.get(str(peli_al.get(str(m.get("tmdb"))))) or {}).get("tg") or [])):
+            for t in ts:
+                tw_p[w][t] += 1
+                ej_t[t].append(m["t"])
     idi = Counter(IDIOMAS.get(P(m)["lang"], P(m)["lang"]) for m in vistas if P(m).get("lang"))
     con_votos = sorted([m for m in vistas if P(m).get("imdb_n")], key=lambda m: P(m)["imdb_n"])
     vs_gente = [(m["r"] - P(m)["imdb_r"], m) for m in vistas if m.get("r") and P(m).get("imdb_r") and P(m).get("imdb_n", 0) >= 5000]
@@ -1102,21 +1349,29 @@ def calcular(progress=print, _cat=None):
               ("160-179", 160, 180), ("180+", 180, 10 ** 4)]
     nota_p = _media([m["r"] for m in vistas])
     favs_p = sorted([m for m in pelis if m.get("fav")], key=lambda m: -(m.get("r") or 0))
-    gen_fav = _es(Counter(g for m in favs_p for g in P(m).get("g", [])))
+    gw_fav = gen_web(favs_p)
     dir_fav = Counter(x for m in favs_p for x in P(m).get("dir", []))
     pel = {
-        "resumen": [{"t": "Vistas", "v": _n(len(vistas))}, {"t": "Horas", "v": _n(round(min_p / 60))},
-                    {"t": "Nota media", "v": f"{nota_p:.1f}" if nota_p else "—"}, {"t": "Favoritas", "v": _n(len(favs_p))},
-                    {"t": "Pendientes", "v": _n(sum(1 for m in pelis if m["st"] == "watchlist"))}, {"t": "Países", "v": str(len(mapa_out["pelis"]["vistas"]))}],
+        # mismas casillas y en el mismo orden que en la vista por web
+        "resumen": [{"t": "Vistas", "v": _n(len(vistas))}, {"t": "Pendientes", "v": _n(sum(1 for m in pelis if m["st"] == "watchlist"))},
+                    {"t": "Favoritas", "v": _n(len(favs_p))}, {"t": "Nota media", "v": f"{nota_p:.1f}" if nota_p else "—"},
+                    {"t": "Horas", "v": _n(round(min_p / 60))}, {"t": "Países", "v": str(len(mapa_out["pelis"]["vistas"]))}],
         "bloques": [
+            _bloque("top", "Tus mejor puntuadas", "lista", [{"k": tit(m), "v": f"{m['r']:g}", "_i": "p" + str(m["tmdb"])}
+                                                            for m in sorted([m for m in vistas if m.get("r")], key=lambda m: -m["r"])[:10]],
+                    "tus notas más altas", "lb"),
+            _bloque("lista", "Tu lista", "barras", [{"k": k, "n": n, "v": _n(n), "e": []} for k, n in (
+                ("Vistas", len(vistas)), ("Pendientes", sum(1 for m in pelis if m["st"] == "watchlist")), ("Favoritas", len(favs_p))) if n],
+                    "", "lb"),
             _bloque("dir", "Directores que más ves", "barras", _barras(dirs, 12, sub("d")), "películas", "lb", dest=True),
             _bloque("cast", "Actores que más te encuentras", "barras", _barras(cast, 12, sub("a")), "5 primeros del reparto", "lb"),
-            _bloque("gen", "Géneros", "barras", _barras(gen_p, 10), "", "lb", dest=True),
+            _por_web(_bloque("gen", "Géneros", "barras", [], "", "lb", dest=True), _generos(gw_p, len(vistas)), ("dx", "lb", "al")),
             _bloque("favs", "Tus favoritas", "lista", [{"k": tit(m), "v": f"{m['r']:g}" if m.get("r") else "♥", "_i": "p" + str(m["tmdb"])} for m in favs_p[:10]],
                     f"{len(favs_p)} películas con ♥ en {FP} · las de mejor nota", "lb"),
-            _bloque("favgen", "Qué tienen tus favoritas", "barras", _barras(gen_fav, 8), "géneros de tus películas favoritas", "lb"),
+            _por_web(_bloque("favgen", "Qué tienen tus favoritas", "barras", [], "géneros de tus películas favoritas", "lb"),
+                     _generos(gw_fav, len(favs_p), 8), ("dx", "lb", "al")),
             _bloque("favdir", "Directores de tus favoritas", "barras", _barras(dir_fav, 8), "", "lb"),
-            _bloque("anio", "Películas por año", "columnas", sorted(Counter(d[:4] for _, d, _ in diario).items()),
+            _bloque("anio", "Por año", "columnas", sorted(Counter(d[:4] for _, d, _ in diario).items()),
                     "diario de Letterboxd" + (" (sin las importadas de golpe)" if importados else ""), "lb", 2),
             _bloque("nicho", "Joyas ocultas", "lista", [{"k": tit(m), "_i": "p" + str(m["tmdb"]), "v": _votos(P(m)["imdb_n"])} for m in con_votos[:8]],
                     "las menos votadas en IMDb de las que has visto", "lb", dest=True),
@@ -1145,6 +1400,8 @@ def calcular(progress=print, _cat=None):
                     "tu nota media, con 3 pelis o más", "lb"),
             _bloque("est", "Estudios", "barras", _barras(est, 10, sub("e")), "", "lb"),
             _bloque("idi", "Idiomas", "barras", _barras(idi, 8), "idioma original", "lb"),
+            _temas(_por_web(_bloque("temas", "Temas y franquicias", "barras", [], "etiquetas de Dixmax", "lb"),
+                            {w: _barras(x, 10, ej_t) for w, x in tw_p.items() if x}, ("dx",))),
             _bloque("dec", "Por década de estreno", "columnas",
                     sorted(Counter(f"{int(m['y']) // 10 * 10}s" for m in vistas if str(m.get("y") or "").isdigit()).items()), "", "lb", 2),
             _bloque("dur", "Duración", "columnas", [(k, sum(1 for x in durs if a <= x < z)) for k, a, z in tramos], "minutos", "lb"),
@@ -1158,7 +1415,9 @@ def calcular(progress=print, _cat=None):
         c = "al" if es_an else "sz"
         todas = [s for s in series if es_anime(s) == es_an]
         favs = sorted([s for s in todas if s.get("fav")], key=lambda s: -(s.get("r") or 0))
-        rep, rep_eps, dire, gen, tem, red, ejs = Counter(), Counter(), Counter(), Counter(), Counter(), Counter(), defaultdict(list)
+        rep, rep_eps, dire, red, ejs = Counter(), Counter(), Counter(), Counter(), defaultdict(list)
+        gw = {"dx": Counter(), "sz": Counter(), "al": Counter()}  # géneros de cada web
+        tw = {"dx": Counter(), "sz": Counter(), "al": Counter()}  # y sus etiquetas: temas, nanogéneros, etiquetas de AniList
         for s in lista:
             d, x = D(s), (A(s) if es_an else S(s))
             # anime: voces japonesas de los personajes principales y secundarios (AniList, sin los de fondo).
@@ -1182,10 +1441,20 @@ def calcular(progress=print, _cat=None):
             for p in d.get("dir", [])[:2]:
                 dire[p] += 1
                 ejs["d" + p].append(s["t"])
-            for g in ((x.get("g") or d.get("g")) if es_an else (d.get("g") or x.get("g"))) or []:
-                gen[GENEROS.get(g, g)] += 1
+            for g in d.get("g") or []:
+                gw["dx"][g] += 1
+            for g in S(s).get("g") or []:
+                gw["sz"][GENEROS.get(g, g)] += 1
+            for g in (A(s).get("g") if es_an else None) or []:
+                gw["al"][GENEROS.get(g, g)] += 1
             for t in d.get("temas", []):
-                tem[t] += 1
+                tw["dx"][t] += 1
+                ejs["t" + t].append(s["t"])
+            for n, i in nano.get(str(s.get("tmdb"))) or []:
+                tw["sz"][f"{n}\t{i}"] += 1
+                ejs["t" + f"{n}\t{i}"].append(s["t"])
+            for t in (A(s).get("tg") if es_an else None) or []:
+                tw["al"][t] += 1
                 ejs["t" + t].append(s["t"])
             for r in (x.get("st") if es_an else x.get("red", [])[:1]) or []:
                 red[r] += 1
@@ -1203,13 +1472,15 @@ def calcular(progress=print, _cat=None):
             yo = [(s["r"] - TV(s)["r"], s, TV(s)["r"]) for s in lista if s.get("r") and TV(s).get("r")]
             gente = "TVmaze"
         nota = _media([s["r"] for s in lista])
-        mins = (min_a if es_an else min_s)
         nombre = "animes" if es_an else "series"
         img_de = lambda s: "n" + str(al_de(s)) if es_an and al_de(s) else "s" + str(s["id"])  # noqa: E731
         return {
-            "resumen": [{"t": nombre.capitalize(), "v": _n(len(lista))}, {"t": "Episodios", "v": _n(sum(map(neps, lista)))},
-                        {"t": "Horas", "v": _n(round(mins / 60))}, {"t": "Nota media", "v": f"{nota:.1f}" if nota else "—"},
-                        {"t": "Favoritas", "v": _n(len(favs))}, {"t": "Pendientes", "v": _n(sum(1 for s in todas if s["st"] == "watchlist"))}],
+            # mismas casillas y en el mismo orden que en la vista por web (vistas = terminadas + abandonadas)
+            "resumen": [{"t": "Vistas", "v": _n(sum(1 for s in todas if s["st"] in ("finished", "dropped")))},
+                        {"t": "Viendo", "v": _n(sum(1 for s in todas if s["st"] == "watching"))},
+                        {"t": "Pendientes", "v": _n(sum(1 for s in todas if s["st"] == "watchlist"))},
+                        {"t": "Favoritas", "v": _n(len(favs))}, {"t": "Episodios", "v": _n(sum(map(neps, lista)))},
+                        {"t": "Nota media", "v": f"{nota:.1f}" if nota else "—"}],
             "bloques": [
                 _bloque("rep", "Actores de doblaje que más oyes" if es_an else "Reparto que más ves", "barras",
                         [{"k": p, "n": rep[p], "v": f"{rep[p]} {nombre if rep[p] > 1 else nombre[:-1]} · {_n(rep_eps[p])} eps", "e": sb("r").get(p, [])[:5]}
@@ -1217,9 +1488,14 @@ def calcular(progress=print, _cat=None):
                         (f"{nombre} y episodios: voz japonesa de personajes principales y secundarios (AniList)" if es_an
                          else f"{nombre} y episodios en los que sale: reparto oficial e invitados de lo que has visto (TVmaze)"), c, dest=True),
                 _bloque("red", "Estudios" if es_an else "Cadenas y plataformas", "barras", _barras(red, 10, sb("c")), "", c, dest=True),
-                _bloque("gen", "Géneros", "barras", _barras(gen, 10), "", c),
-                _bloque("mas_eps", f"{nombre.capitalize()} con más episodios", "barras",
-                        [{"k": s["t"], "n": neps(s), "_i": img_de(s)} for s in sorted(lista, key=lambda s: -neps(s))[:10]], "", c),
+                _por_web(_bloque("gen", "Géneros", "barras", [], "", c), _generos(gw, len(lista)),
+                         ("dx", "al", "sz") if es_an else ("dx", "sz")),
+                _bloque("top", "Las que más has visto", "lista",
+                        [{"k": s["t"], "v": f"{neps(s)} eps", "_i": img_de(s)} for s in sorted(lista, key=lambda s: -neps(s))[:10]],
+                        "más episodios vistos", c),
+                _bloque("anio", "Por año", "columnas",
+                        sorted(Counter((e[2] or "")[:4] for s in lista for e in s["eps"] if e[2] and not e[3]).items())[-12:],
+                        "episodios vistos cada año", c, 2),
                 _bloque("nicho", "Joyas ocultas", "lista", [{"k": s["t"], "_i": img_de(s), "v": fmt_pop(s)} for s in pop[:8]],
                         f"las menos populares en {gente} de las que has visto", c, dest=True),
                 _bloque("masivas", "Las más populares", "lista", [{"k": s["t"], "_i": img_de(s), "v": fmt_pop(s)} for s in pop[::-1][:8]],
@@ -1232,19 +1508,20 @@ def calcular(progress=print, _cat=None):
                 _bloque("favs", "Tus favoritas", "lista", [{"k": s["t"], "v": f"{s['r']:g}" if s.get("r") else "♥",
                           "_i": img_de(s)} for s in favs[:10]],
                         f"{len(favs)} con ♥ (favorita en {FS})", c),
-                _bloque("estados", "En qué punto estás", "barras",
-                        [{"k": k, "n": n} for k, n in (("Terminadas", sum(1 for s in todas if s["st"] == "finished")),
-                                                       ("Siguiendo", sum(1 for s in todas if s["st"] == "watching")),
+                _bloque("lista", "Tu lista", "barras",
+                        [{"k": k, "n": n, "v": _n(n), "e": []} for k, n in (("Vistas", sum(1 for s in todas if s["st"] == "finished")),
+                                                       ("Viendo", sum(1 for s in todas if s["st"] == "watching")),
                                                        ("Pendientes", sum(1 for s in todas if s["st"] == "watchlist")),
                                                        ("Abandonadas", sum(1 for s in todas if s["st"] == "dropped"))) if n],
                         f"según tu marca en {FS}", c),
                 _bloque("sagas", "Sagas", "barras", sagas_de("anime" if es_an else "series"),
                         "secuelas, precuelas, spin-offs y pelis de lo que has visto (AniList: episodios vistos de los de la saga)"
                         if es_an else "series vistas de cada saga: secuelas, precuelas y spin-offs (Wikidata)", c),
-                _bloque("temas", "Temas y franquicias", "barras", _barras(tem, 10, sb("t")), "etiquetas de Dixmax", c),
+                _temas(_por_web(_bloque("temas", "Temas y franquicias", "barras", [], "etiquetas de Dixmax", c),
+                                {w: _barras(x, 10, sb("t")) for w, x in tw.items() if x}, ("dx", "al") if es_an else ("dx",))),
                 _bloque("dir", "Dirección", "barras", _barras(dire, 10, sb("d")), "Dixmax", c),
                 _bloque("dec", "Por década de estreno", "columnas",
-                        sorted(Counter(f"{int(s['y']) // 10 * 10}s" for s in lista if str(s.get("y") or "").isdigit()).items()), "", c, 2),
+                        sorted(Counter(f"{int(s['y']) // 10 * 10}s" for s in lista if str(s.get("y") or "").isdigit()).items()), "", c, 1),
                 _bloque("notas", "Tus notas", "columnas", [(str(k), sum(1 for s in lista if s.get("r") and round(s["r"]) == k)) for k in range(1, 11)],
                         FS, c),
             ],
@@ -1418,9 +1695,9 @@ def calcular(progress=print, _cat=None):
         avisos.append(nota_al)
 
     # ---------- enlaces (core/enlaces_stats.py): cada dato a la web que mejor lo filtra ----------
-    from .config import env
     from .enlaces_stats import Enlaces
     en = Enlaces(env("LETTERBOXD_USER"), GENEROS, IDIOMAS)
+    en.anime_pelis = _cat == "anime"  # la vista de AniList (pelis de anime): sus enlaces también
     for m in pelis:
         lb = plb.get(str(m["tmdb"]))
         if isinstance(lb, dict):
@@ -1436,41 +1713,40 @@ def calcular(progress=print, _cat=None):
             en.anime.setdefault(s["t"], f"https://anilist.co/anime/{al_de(s)}")
         else:  # series: su ficha de Dixmax (antes que Serializd, que no tiene más que la ficha)
             en.serie.setdefault(s["t"], f"https://playmax.mx/x-f{s['id']}")
+    en.serie_tmdb = {s["t"]: s["tmdb"] for s in series if s.get("tmdb")}
+    en.dx_ficha = {**{x: m["id"] for m in pelis for x in (tit(m), m["t"])}, **{s["t"]: s["id"] for s in series}} if md else {}
+    en.con_dx = bool(md)
     en.enlazar(tipos)
-    _fotos(tipos, out_sagas=None, vistas=vistas, P=P, progress=progress, b=b)
+    _fotos(tipos, out_sagas=None, vistas=vistas, P=P, progress=progress, b=b, al_peli=al_peli)
     isos = lambda k: {i for e in mapa_out[k].values() for i in e}  # noqa: E731
     paises_url = {"pelis": {i: u for i in isos("pelis") if (u := en.pais_peli(i))},
                   "anime": {i: u for i in isos("anime") if (u := en.pais_anime(i))}}
 
-    # franquicias con pelis y series (para «Todo»): etiquetas de Dixmax
-    fr = defaultdict(lambda: [[], []])
-    for m in vistas:
-        for t in temas(m):
-            if t in franq:
-                fr[t][0].append(m["t"])
-    for x in con_eps:
-        for t in temas(x):
-            if t in franq:
-                fr[t][1].append(x["t"])
-    plural = lambda n, a, b: f"{n} {a if n == 1 else b}"  # noqa: E731
-    franquicias = _bloque("franq", "Franquicias: pelis y series", "barras",
-                          [{"k": k, "n": len(p) + len(sr), "v": " · ".join(x for x in (plural(len(p), "peli", "pelis") if p else "",
-                                                                                      plural(len(sr), "serie", "series") if sr else "") if x),
-                            "e": p[:4] + [f"{t} (serie)" for t in sr[:4]]}
-                           for k, (p, sr) in sorted(fr.items(), key=lambda kv: -len(kv[1][0]) - len(kv[1][1])) if p and sr][:10],
-                          "lo que has visto de cada franquicia, sumando pelis y series (etiquetas de Dixmax)", "dx", 1)
+    # nota de la gente para «te gustaron más / menos» de cada web: pelis en IMDb; series en TVmaze; anime en AniList
+    def gente_p(t):
+        x = P({"tmdb": t}) if t else {}
+        return x.get("imdb_r") if x.get("imdb_n", 0) >= 5000 else None
+    ser_tm = {str(x["tmdb"]): x for x in b.get("series") or [] if x.get("tmdb")}
+
+    def gente_s(t):
+        x = ser_tm.get(str(t))
+        if x and es_anime(x) and A(x).get("media"):
+            return A(x)["media"] / 10, "AniList"
+        r_ = (mt.get(str(t)) or {}).get("r")
+        return (r_, "TVmaze") if r_ else None
 
     out = {"resumen": resumen, "mapa": mapa_out, "semana": semana, "anios": anios, "tipos": tipos, "paises_url": paises_url,
-           "franquicias": franquicias if franquicias["datos"] else None,
            "sagas": _bloque("sagas", "Sagas", "barras", sagas_de("todo"),
                             "pelis, series y anime de cada saga: secuelas, precuelas y spin-offs", "dx", 2) if sagas_todas else None, "curiosidades": cur, "avisos": avisos, "calculado": b["fecha"],
            "webs": _webs(b, ra, resumen, es_anime, ok_p, ok_s, rt=lambda t: (P({"tmdb": t}).get("rt") or 0) if t else 0,
                          paises=lambda t: pp.get(str(t)) or [] if t else [], al_meta=lambda i: ma.get(str(i)) or {},
-                         variante=bool(_cat))}
-    if out["sagas"]:
-        _fotos({"pelis": {"bloques": []}}, out_sagas=out["sagas"], vistas=vistas, P=P, progress=progress, b=b)
+                         variante=bool(_cat), gente_p=gente_p, gente_s=gente_s),
+           "sagas_web": sagas_por_web}
+    for sb in [out["sagas"]] + [x for v in sagas_por_web.values() for x in v.values()]:
+        if sb:
+            _fotos({"pelis": {"bloques": []}}, out_sagas=sb, vistas=vistas, P=P, progress=progress, b=b, al_peli=al_peli)
     _fotos({w + t: {"bloques": x["propios"]} for w, v in out["webs"].items() for t, x in v.items()},
-           out_sagas=None, vistas=vistas, P=P, progress=progress, b=b)
+           out_sagas=None, vistas=vistas, P=P, progress=progress, b=b, al_peli=al_peli)
     if _cat:
         return out
     # Por web: cada web con sus categorías (imagen real, animación, anime), ya calculadas para que salgan al momento
@@ -1482,11 +1758,14 @@ def calcular(progress=print, _cat=None):
             return
         if de:
             src = (cats[de[0]] if de[0] else out)["tipos"].get(de[1]) or {"bloques": []}
-            ids = [y["id"] for y in src["bloques"] if y and y["id"] not in PROPIOS_DX]
-            x["comunes"] = ([k for k in ("mas", "menos") if any(y and y["id"] == k for y in src["bloques"])] if web == "dx" else []) + ids
+            # fuera lo que esa web no tiene (Dixmax no dice estudios, idiomas ni cadenas)
+            ids = [y["id"] for y in src["bloques"] if y and y["id"] not in PROPIOS_DX and y["id"] not in NO_TIENE.get(web, ())]
+            x["comunes"] = ids  # lo propio (notas, favoritas, lista, más vistas, por año, frente a la gente) lo pone cada web
         else:
             x["comunes"] = ["_todo"]
         x["de"] = de
+        if web != "dx":  # sus sagas: solo lo que hay en esa web (null: ninguna)
+            x["sagas"] = (cats[de[0]] if de and de[0] else out)["sagas_web"][web].get(de[1] if de else "todo")
         final.setdefault(web, {})[clave] = x
     pon("dx", "todo", W["dx"].get("todo"), None)
     for web in ("dx", "lb"):
@@ -1501,6 +1780,7 @@ def calcular(progress=print, _cat=None):
     for k, de in (("todo", None), ("anime", ["", "anime"]), ("pelis", ["anime", "pelis"])):
         pon("al", k, W.get("al", {}).get(k), de)
     out["webs"] = final
+    out.pop("sagas_web", None)  # ya va en cada vista de su web
     out["cats"] = {k: {"tipos": {t: cats[k]["tipos"][t] for t in ts if t in cats[k]["tipos"]},
                        "mapa": {t: cats[k]["mapa"].get(t) for t in ts}, "paises_url": {t: cats[k]["paises_url"].get(t) for t in ts}}
                    for k, ts in (("real", ("pelis", "series")), ("animacion", ("pelis", "series")), ("anime", ("pelis",)), ("todas", ("series",)))}

@@ -1,6 +1,16 @@
 {
   "Tus favoritas y tu lista": "Your favourites and your list",
   "Qué ves y de dónde": "What you watch and where from",
+  "Qué ves": "What you watch",
+  "más episodios vistos": "most episodes watched",
+  "tus notas más altas": "your highest ratings",
+  "pelis con tu nota (sobre 10) por encima de la media de la gente": "movies you rated (out of 10) above the average",
+  "pelis con tu nota por debajo de la media": "movies you rated below the average",
+  "series con tu nota (sobre 10) por encima de la media de la gente": "shows you rated (out of 10) above the average",
+  "series con tu nota por debajo de la media": "shows you rated below the average",
+  "animes con tu nota (sobre 10) por encima de la media de la gente": "anime you rated (out of 10) above the average",
+  "animes con tu nota por debajo de la media": "anime you rated below the average",
+  "Cuándo lo ves": "When you watch",
   "Quién las hace": "Who makes them",
   "Popularidad": "Popularity",
   "Popularidad y taquilla": "Popularity and box office",
@@ -296,6 +306,10 @@
   "Sagas y franquicias": "Franchises",
   "películas vistas de cada colección": "films watched from each collection",
   "Sagas": "Sagas",
+  "en tu lista": "on your list",
+  "favoritas": "favourites",
+  "pelis": "films",
+  "Lo más visto de cada tipo": "Top picks by type",
   "Ver la saga entera ↗": "See the whole saga ↗",
   "pelis vistas de las ya estrenadas de cada saga": "films watched out of those already released in each saga",
   "secuelas, precuelas, spin-offs y pelis de lo que has visto (AniList: episodios vistos de los de la saga)": "sequels, prequels, spin-offs and films of what you watched (AniList: episodes watched out of the saga's)",
@@ -941,6 +955,22 @@
   [
    "↗ vuelve a tocar para verlo en ([A-Za-z]+)$",
    "↗ tap again to see it on $1"
+  ],
+  [
+   "\\b(\\d+) sin ver\\b",
+   "$1 unwatched"
+  ],
+  [
+   "\\b(\\d+) a medias\\b",
+   "$1 half-watched"
+  ],
+  [
+   " · abandonada$",
+   " · dropped"
+  ],
+  [
+   "\\ben AniList\\b",
+   "on AniList"
   ],
   [
    "(\\d+) de (\\d+) · (\\d+) %",

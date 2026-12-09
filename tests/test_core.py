@@ -423,10 +423,16 @@ class PaisesYEnlaces(unittest.TestCase):
         self.assertEqual(en.pais_peli("GB"), L + "country/uk/")
         tipos = {"pelis": {"bloques": [
             {"id": "est", "datos": [{"k": "Paramount Pictures", "n": 3}, {"k": "Pixar", "n": 2}]},
-            {"id": "gen", "datos": [{"k": "Ciencia ficción", "n": 1}]},
+            {"id": "gen", "datos": [{"k": "Ciencia ficción", "n": 1}], "src": "lb",
+             "pw": {"dx": {"datos": [{"k": "Ciencia ficción", "n": 1}]}, "lb": {"datos": [{"k": "Ciencia ficción", "n": 1}]}}},
             {"id": "dec", "datos": [["1980s", 4]]}, {"id": "notas", "datos": [["7", 2]]},
             {"id": "favs", "datos": [{"k": "Up (2009)", "v": "9"}, {"k": "Otra", "v": "8"}]}]},
-            "series": {"bloques": [{"id": "gen", "datos": [{"k": "Drama", "n": 1}]}]}}
+            "series": {"bloques": [{"id": "gen", "forma": "barras", "datos": [{"k": "Drama", "n": 1}], "src": "dx",
+                                    "pw": {"dx": {"datos": [{"k": "Drama", "n": 1}]},
+                                           "sz": {"datos": [{"k": "Ciencia ficción y fantasía", "n": 1}, {"k": "Drama", "n": 1}]}}},
+                                   {"id": "temas", "forma": "barras", "datos": [{"k": "Sobrenatural", "n": 1}]}]}}
+        en.serie["Sobrenatural"] = "https://playmax.mx/x-f1"  # la serie «Supernatural»: no es el tema
+        en._dx = {"drama": 3, "ciencia ficción": 41}  # géneros y temas de Dixmax, sin red
         en.enlazar(tipos)
         b = {x["id"]: x["datos"] for x in tipos["pelis"]["bloques"]}
         self.assertEqual([d["u"] for d in b["est"]], [L + "with/studio/paramount-1/", L + "with/studio/pixar/"])
@@ -435,7 +441,20 @@ class PaisesYEnlaces(unittest.TestCase):
         self.assertEqual(b["notas"][0][2], L + "rated/3.5/")
         self.assertEqual(b["favs"][0]["u"], "https://letterboxd.com/film/up/")
         self.assertNotIn("u", b["favs"][1])
-        self.assertNotIn("u", tipos["series"]["bloques"][0]["datos"][0])  # Serializd no filtra por género
+        dx = "https://playmax.mx/explorar.php?tipo%5B%5D={}&generos%5B%5D={}"
+        pw = tipos["pelis"]["bloques"][1]["pw"]  # en la vista de cada web, sus géneros con su enlace
+        self.assertEqual(pw["dx"]["datos"][0]["u"], dx.format(2, 41))
+        self.assertEqual(pw["lb"]["datos"][0]["u"], L + "genre/science-fiction/")
+        g = tipos["series"]["bloques"][0]
+        self.assertEqual(g["datos"][0]["u"], dx.format(1, 3))
+        self.assertEqual([d["u"] for d in g["pw"]["sz"]["datos"]],
+                         ["https://www.serializd.com/genre/Sci-Fi-%26-Fantasy-10765", "https://www.serializd.com/genre/Drama-18"])
+        self.assertNotIn("u", tipos["series"]["bloques"][1]["datos"][0])  # sin tema en Dixmax: nada (nunca la serie)
+        from core.enlaces_stats import _romaji  # nombres japoneses como los escribe AniList
+        self.assertIn("Tetsurou Araki", _romaji("Tetsuro Araki"))
+        self.assertIn("Shinichirou Watanabe", _romaji("Shin'ichirō Watanabe"))
+        self.assertIn("Kouichi Yamadera", _romaji("Koichi Yamadera"))
+        self.assertIn("Yuuichirou Hayashi", _romaji("Yuichiro Hayashi"))
         u_saga = "https://letterboxd.com/films/in/the-lord-of-the-rings-collection/"  # la saga entera, ya puesto
         t2 = {"pelis": {"bloques": [{"id": "sagas", "datos": [{"k": "The Lord of the Rings", "n": 3, "u": u_saga}]}]}}
         en.enlazar(t2)
