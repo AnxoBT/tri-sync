@@ -1,5 +1,21 @@
 {
   "_info": "Novedades que ve el usuario al actualizar (la más nueva arriba). Al subir VERSION, añade aquí la entrada de esa versión: 3-5 frases cortas en español e inglés.",
+  "1.3.0": {
+    "es": [
+      "Manga: pestaña nueva en AniList con lo que lees, autores, sagas, «Te falta poco», «Qué leer ahora», tu historial de lectura y curiosidades.",
+      "Resumen del año con más datos: horas, días, racha, géneros, tus mejores pelis y ahora también tu año de manga.",
+      "Revisar al abrir: si la última revisión tiene más de 2 horas, hace una rápida sola (nunca aplica nada; se apaga en Configuración).",
+      "Anime en emisión: si vas al día en Dixmax, AniList también queda al día aunque cuenten los episodios distinto.",
+      "El botón atrás cierra el resumen del año y las novedades sin que la app se quede colgada."
+    ],
+    "en": [
+      "Manga: new AniList tab with what you read, authors, sagas, «Almost done», «What to read next», your reading history and fun facts.",
+      "Year in review with more data: hours, days, streak, genres, your best films and now your manga year too.",
+      "Review on open: if the last review is over 2 hours old, it runs a quick one by itself (never applies anything; turn it off in Settings).",
+      "Airing anime: if you're caught up on Dixmax, AniList is caught up too even when they count episodes differently.",
+      "The back button closes the year in review and the what's new window without the app freezing."
+    ]
+  },
   "1.2.1": {
     "es": [
       "Sagas: ves qué parte te falta (◐ a medias, sin ver) y en cada web solo lo que hay en ella.",

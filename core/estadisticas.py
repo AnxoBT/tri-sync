@@ -10,6 +10,7 @@ Qué se cuenta y de dónde (sin sumar dos veces lo mismo):
 - Las pelis de anime cuentan como pelis y también en «anime».
 """
 import re
+import urllib.parse
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -611,6 +612,274 @@ def _webs(b, ra, resumen_todo, es_an, ok_p=lambda t: True, ok_s=lambda x: True, 
         for x in v.values():
             x["propios"] = [y for y in x["propios"] if y and y["datos"] and any((d[1] if isinstance(d, (list, tuple)) else 1) for d in y["datos"])]
     return w
+
+
+FORMATO_MANGA = {"MANGA": "Manga", "NOVEL": "Novela ligera", "ONE_SHOT": "One-shot"}
+ANIME_DE_VERDAD = {"TV", "TV_SHORT", "ONA", "OVA", "MOVIE"}
+PAIS_MANGA = {"KR": "Manhwa (Corea)", "CN": "Manhua (China)", "TW": "Manhua (Taiwán)"}
+
+
+def _manga(m, al):
+    """Vista «Manga» de AniList (solo leer tu lista: Tri-Sync nunca escribe en ella). m: anilist.manga(); al: tu anime
+    ({id: {st…}}) para cruzar cada manga con su anime."""
+    L, F = m.get("lista") or {}, m.get("fichas") or {}
+    if not L:
+        return None
+    fav = set(m.get("favs") or [])
+    f = lambda i: F.get(i) or {}  # noqa: E731
+    # autores de verdad (guion y dibujo); fuera rotulado, retoque y adaptación de otras ediciones
+    aus = lambda i: [x for x in f(i).get("autores") or [] if re.match(r"(Original )?(Story|Art)\b", x[2] or "")]  # noqa: E731
+    U = lambda i: f"https://anilist.co/manga/{i}"  # noqa: E731
+    it = lambda i, v: {"k": f(i).get("titulo") or "?", "v": v, "u": U(i), **({"img": f(i)["img"]} if f(i).get("img") else {})}  # noqa: E731
+    st = Counter(v["st"] for v in L.values())
+    leidos = {i: v for i, v in L.items() if v["st"] in ("COMPLETED", "REPEATING") or v["p"]}
+    hechos = [i for i, v in L.items() if v["st"] in ("COMPLETED", "REPEATING")]
+    notas = [v["r"] for v in leidos.values() if v["r"]]
+    favs = sorted([i for i in L if i in fav], key=lambda i: -L[i]["r"])
+    res = [{"t": "Leídos", "v": _n(st["COMPLETED"] + st["REPEATING"])}, {"t": "Leyendo", "v": _n(st["CURRENT"])},
+           {"t": "Pendientes", "v": _n(st["PLANNING"])}, {"t": "Favoritos", "v": _n(len(favs))},
+           {"t": "Capítulos", "v": _n(sum(v["p"] for v in L.values()))}, {"t": "Nota media", "v": _media_txt(notas, 10)}]
+    propios = _cinco("al", notas, 10, [it(i, f"{L[i]['r']:g}" if L[i]["r"] else "♥") for i in favs],
+                     Counter(str(L[i]["fin"]) for i in hechos if L[i].get("fin")), "mangas que terminaste cada año",
+                     [it(i, f"{v['p']} caps") for i, v in sorted(leidos.items(), key=lambda x: -x[1]["p"])],
+                     "Los que más has leído", "más capítulos leídos",
+                     {"Leídos": st["COMPLETED"] + st["REPEATING"], "Leyendo": st["CURRENT"], "Pendientes": st["PLANNING"],
+                      "En pausa": st["PAUSED"], "Abandonados": st["DROPPED"]}, "mangas")
+    propios += _gente("al", [({"k": f(i).get("titulo") or "?", "u": U(i)}, v["r"], (f(i).get("media") or 0) / 10 or None, "AniList")
+                             for i, v in leidos.items() if v["r"]], "mangas")
+    ej = lambda pred: [f(i).get("titulo") for i in leidos if pred(i)][:5]  # noqa: E731
+    gen = Counter(g for i in leidos for g in f(i).get("g") or [])
+    tags = Counter(t for i in leidos for t in f(i).get("tags") or [])
+    aut, nom_aut = Counter(), {}
+    for i in leidos:
+        for a, n, _ in {a[0]: a for a in aus(i)}.values():
+            aut[a] += 1
+            nom_aut[a] = n
+    tipo = Counter(PAIS_MANGA.get(f(i).get("pais")) or FORMATO_MANGA.get(f(i).get("formato")) or "Otros" for i in L)
+    search = lambda g: "https://anilist.co/search/manga?genres=" + urllib.parse.quote(g)  # noqa: E731
+    visto = {str(k) for k, v in al.items() if v.get("st") in ("COMPLETED", "REPEATING", "CURRENT") or (v.get("p") or 0) > 0}
+    def con_anime(i, de_verdad=False):
+        """Ids de sus adaptaciones al anime. de_verdad: solo series, ONAs, OVAs o pelis que conoce bastante gente
+        (fuera cortos, especiales y vídeos musicales casi desconocidos)."""
+        xs = [a if isinstance(a, list) else [a, None, 0] for a in f(i).get("anime") or []]
+        return [str(a) for a, fmt, pop in xs if not de_verdad or fmt in ANIME_DE_VERDAD and pop >= 5000]
+    ambos = [i for i in leidos if any(a in visto for a in con_anime(i))]
+    solo_anime = [i for i in L if L[i]["st"] == "PLANNING" and any(a in visto for a in con_anime(i))]
+    sin_anime = [i for i in leidos if con_anime(i, True) and not any(a in visto for a in con_anime(i))]
+    bloques = [
+        _bloque("mg_gen", "Géneros", "barras", [dict(x, u=search(x["k"])) for x in _barras(gen, 12, {g: ej(lambda i, g=g: g in (f(i).get("g") or [])) for g in gen})],
+                "géneros de AniList de lo que has leído o estás leyendo", "al"),
+        _bloque("mg_tags", "Etiquetas", "barras", [dict(x, u=search(x["k"])) for x in _barras(tags, 12)], "etiquetas de AniList (sin spoilers)", "al"),
+        _bloque("mg_aut", "Autores", "barras", [{"k": nom_aut[a], "n": n, "v": None, "e": ej(lambda i, a=a: a in [x[0] for x in aus(i)]),
+                                                 "u": f"https://anilist.co/staff/{a}"} for a, n in aut.most_common(10)],
+                "guion y dibujo: de quién has leído más", "al"),
+        _bloque("mg_tipo", "Formato y origen", "barras", _barras(tipo, 6), "manga, manhwa, manhua, novelas ligeras… (toda tu lista)", "al"),
+        _bloque("mg_ambos", "Leído y visto", "lista", [it(i, "manga y anime") for i in ambos][:12], "mangas de los que también has visto el anime", "al"),
+        _bloque("mg_pend", "Ya visto en anime", "lista", [it(i, "pendiente") for i in solo_anime][:12],
+                "mangas pendientes cuyo anime ya has visto: para seguir la historia", "al"),
+        _bloque("mg_sin", "Tiene anime y no lo has visto", "lista", [it(i, "") for i in sin_anime][:12],
+                "mangas que has leído y tienen anime que no está en tu lista", "al")]
+    # ---- tu historial de lectura (la actividad de AniList: cuándo marcaste cada capítulo) ----
+    lect, ult = [], {}  # (fecha, manga, capítulos)
+    for _, t, est, prog, mid in sorted(m.get("hist") or [], key=lambda a: a[0]):
+        mid = str(mid)
+        if est in ("read chapter", "reread chapter") and prog:
+            a_, _, b_ = str(prog).partition(" - ")
+            try:
+                a_, b_ = int(a_), int(b_ or a_)
+            except ValueError:
+                continue
+            n = b_ - ult[mid] if mid in ult else b_ - a_ + 1
+            if n <= 0:  # relectura: vuelve a empezar
+                n = b_ - a_ + 1
+            ult[mid] = b_
+        elif est == "completed" and f(mid).get("caps") and mid in ult:
+            n, ult[mid] = f(mid)["caps"] - ult[mid], f(mid)["caps"]
+        else:
+            continue
+        if 0 < n <= 150:  # más de golpe es pasar a la lista lo que ya habías leído, no leerlo ese día
+            lect.append((datetime.fromtimestamp(t), mid, n))
+    # ---- más bloques, como en los otros apartados ----
+    pop = sorted([i for i in leidos if f(i).get("pop")], key=lambda i: f(i)["pop"])
+    fmt_pop = lambda i: f"{_n(f(i)['pop'])} en AniList"  # noqa: E731
+    dec = Counter(f"{f(i)['anio'] // 10 * 10}s" for i in leidos if f(i).get("anio"))
+    ESTADO = {"FINISHED": "Terminados", "RELEASING": "En publicación", "HIATUS": "En pausa", "CANCELLED": "Cancelados"}
+    estado = Counter(ESTADO.get(f(i).get("estado"), "Otros") for i in leidos if f(i).get("estado"))
+    gen_fav = Counter(g for i in favs for g in f(i).get("g") or [])
+    nota_aut = defaultdict(list)
+    for i in leidos:
+        if L[i]["r"]:
+            for a in {x[0] for x in aus(i)}:
+                nota_aut[a].append(L[i]["r"])
+    aut_nota = sorted(((a, sum(v) / len(v), len(v)) for a, v in nota_aut.items()), key=lambda x: (-x[1], -x[2]))
+    bloques += [
+        _bloque("mg_estado", "¿Siguen publicándose?", "barras", _barras(estado, 5), "de lo que has leído o estás leyendo", "al"),
+        _bloque("mg_dec", "Por década de publicación", "columnas", sorted(dec.items()), "cuándo empezó a publicarse", "al"),
+        _bloque("mg_favgen", "Qué tienen tus favoritos", "barras", _barras(gen_fav, 8), "géneros de tus mangas con ♥", "al") if len(favs) >= 3 else None,
+        _bloque("mg_autnota", "Autores con mejor nota", "barras",
+                [{"k": nom_aut[a], "n": round(m * 10), "v": f"{m:.1f} · {n} obra{'' if n == 1 else 's'}", "e": [], "u": f"https://anilist.co/staff/{a}"}
+                 for a, m, n in aut_nota[:10]], "tu nota media a sus obras (a igual nota, primero quien tiene más)", "al"),
+        _bloque("mg_nicho", "Joyas ocultas", "lista", [it(i, fmt_pop(i)) for i in pop[:8]],
+                "los menos populares en AniList de los que has leído", "al"),
+        _bloque("mg_masivas", "Los más populares", "lista", [it(i, fmt_pop(i)) for i in pop[::-1][:8]], "en AniList", "al")]
+    # ---- curiosidades (tarjetas como en los otros apartados) ----
+    cur = []
+
+    def cu(t, v, d=""):
+        cur.append({"t": t, "v": v, "d": d, "c": "al"})
+    tit = lambda i: f(i).get("titulo") or "?"  # noqa: E731
+    if leidos:
+        i = max(leidos, key=lambda i: L[i]["p"])
+        cu("Tu manga más largo", tit(i), f"{_n(L[i]['p'])} capítulos leídos")
+        caps = sum(v["p"] for v in L.values())
+        if caps:
+            cu("Horas leyendo", f"≈ {_n(round(caps * 5 / 60))} h", f"{_n(caps)} capítulos, a unos 5 minutos cada uno")
+        vols = sum(v.get("vol") or 0 for v in L.values())
+        if vols:
+            cu("Tomos", _n(vols), "volúmenes leídos según tu lista")
+    con_anio = [i for i in leidos if f(i).get("anio")]
+    if con_anio:
+        v = min(con_anio, key=lambda i: f(i)["anio"])
+        cu("El más antiguo", f"{tit(v)} ({f(v)['anio']})", f"empezó a publicarse hace {datetime.now().year - f(v)['anio']} años")
+        n = max(con_anio, key=lambda i: f(i)["anio"])
+        cu("El más reciente", f"{tit(n)} ({f(n)['anio']})", "el de publicación más nueva que lees")
+    if pop:
+        cu("Tu manga más de nicho", tit(pop[0]), f"solo {_n(f(pop[0])['pop'])} personas lo tienen en AniList")
+        cu("El más leído por el mundo", tit(pop[-1]), f"{_n(f(pop[-1])['pop'])} personas lo tienen en AniList")
+    yo = [(L[i]["r"] - f(i)["media"] / 10, i) for i in leidos if L[i]["r"] and f(i).get("media")]
+    if yo:
+        x, i = max(yo)
+        if x > 0:
+            cu("Tu defensa más firme", tit(i), f"tú {L[i]['r']:g} · AniList {f(i)['media'] / 10:.1f}")
+        x, i = min(yo)
+        if x < 0:
+            cu("Tu crítica más dura", tit(i), f"tú {L[i]['r']:g} · AniList {f(i)['media'] / 10:.1f}")
+    if aut:
+        a, n = aut.most_common(1)[0]
+        cu("Tu mangaka", nom_aut[a], f"{n} obras leídas")
+    if [x for x in aut_nota if x[2] >= 2]:  # con una sola obra no dice tanto
+        a, m, n = [x for x in aut_nota if x[2] >= 2][0]
+        cu("El mangaka que mejor te cae", nom_aut[a], f"nota media {m:.1f} en {n} obras")
+    PAIS = {"KR": "Corea", "CN": "China", "TW": "Taiwán"}
+    paises = Counter(f(i).get("pais") for i in leidos if f(i).get("pais"))
+    fuera = sum(n for p, n in paises.items() if p != "JP")
+    if fuera:
+        p = next(p for p, _ in paises.most_common() if p != "JP")
+        cu("Fuera de Japón", f"{round(100 * fuera / sum(paises.values()))} %", f"de lo que lees; sobre todo de {PAIS.get(p, p)}")
+    esperando = [i for i, v in L.items() if v["st"] == "CURRENT" and f(i).get("estado") == "RELEASING"]
+    if esperando:
+        cu("Esperando capítulos", _n(len(esperando)), "de los que lees siguen publicándose")
+    empezados = [i for i, v in L.items() if v["st"] == "CURRENT" and v.get("f")]
+    if empezados:
+        i = min(empezados, key=lambda i: L[i]["f"])
+        cu("El que más tiempo llevas leyendo", tit(i), f"desde el {_fecha(datetime.strptime(L[i]['f'], '%Y-%m-%d'))}")
+    por_anio = Counter(str(L[i]["fin"]) for i in hechos if L[i].get("fin"))
+    if por_anio:
+        y, n = por_anio.most_common(1)[0]
+        cu("Tu año más lector", y, f"{n} mangas terminados")
+    if st["DROPPED"]:
+        cu("Abandonados", _n(st["DROPPED"]), "mangas que dejaste a medias")
+    # ---- te falta poco, qué leer ahora y sagas ----
+    falta = sorted((f(i)["caps"] - v["p"], i) for i, v in L.items()
+                   if v["st"] in ("CURRENT", "PAUSED") and f(i).get("caps") and f(i)["caps"] > v["p"])
+    top_g = {g for g, _ in gen.most_common(5)}
+    aut_fav = {a for a, _ in aut.most_common(8)} | {a for a, mm, _ in aut_nota[:5] if mm >= 8}
+    cand = []
+    for i, v in L.items():
+        if v["st"] != "PLANNING":
+            continue
+        x = f(i)
+        gs = [g for g in x.get("g") or [] if g in top_g]
+        au = [n for a, n, _ in x.get("autores") or [] if a in aut_fav]
+        cand.append(((x.get("media") or 60) / 10 + 0.3 * len(gs) + (1.5 if au else 0), i,
+                     f"{(x.get('media') or 0) / 10:.1f} · " + (f"de {au[0]}" if au else ", ".join(gs[:2]) or "AniList")))
+    cand.sort(key=lambda c: -c[0])
+    # solo la historia principal: secuelas y precuelas (no spin-offs, historias cortas de eventos ni one-shots)
+    rel = {i: {str(r[0]) for r in f(i).get("rel") or [] if r[1] in ("SEQUEL", "PREQUEL") and (len(r) < 4 or r[3] != "ONE_SHOT")} for i in L}
+    padre = {i: i for i in L}
+
+    def raiz(i):
+        while padre[i] != i:
+            padre[i] = padre[padre[i]]
+            i = padre[i]
+        return i
+    for i, rs in rel.items():
+        for j in rs:
+            if j in padre:
+                padre[raiz(i)] = raiz(j)
+    grupos = defaultdict(list)
+    for i in L:
+        grupos[raiz(i)].append(i)
+    sagas = []
+    for g in grupos.values():
+        todos = set(g) | {j for i in g for j in rel[i]}
+        n = sum(1 for i in g if i in leidos)
+        if len(todos) >= 2 and n:
+            nombre = tit(min(g, key=lambda i: (f(i).get("anio") or 9999, int(i))))
+            sagas.append({"k": nombre, "n": n, "v": f"{n} de {len(todos)}", "e": [tit(i) for i in g if i in leidos][:5]})
+    sagas.sort(key=lambda s: (-s["n"], -int(s["v"].split()[-1])))
+    bloques += [
+        _bloque("mg_falta", "Te falta poco", "lista", [it(i, f"quedan {n}") for n, i in falta[:10]],
+                "de lo que estás leyendo y ya ha terminado: capítulos que te quedan", "al"),
+        _bloque("mg_sig", "Qué leer ahora", "lista", [it(i, r) for _, i, r in cand[:10]],
+                "tus pendientes: nota en AniList, y antes los de tus géneros y autores favoritos", "al"),
+        _bloque("mg_sagas", "Sagas", "barras", sagas[:10], "secuelas y precuelas de lo que lees (sin spin-offs ni historias sueltas): leídas de las que hay", "al")]
+    if lect:
+        bloques.append(_bloque("mg_anio_h", "Capítulos por año", "columnas",
+                               sorted(sum((Counter({str(d.year): n}) for d, _, n in lect), Counter()).items()),
+                               "según cuándo los marcaste en AniList", "al"))
+        por_dia = defaultdict(Counter)
+        for d, i, n in lect:
+            por_dia[d.date()][i] += n
+        dmax = max(por_dia, key=lambda k: sum(por_dia[k].values()))
+        cu("Tu mayor maratón leyendo", f"{_n(sum(por_dia[dmax].values()))} capítulos",
+           f"{_fecha(dmax)} · sobre todo {tit(por_dia[dmax].most_common(1)[0][0])}")
+        n, fin = _racha(por_dia)
+        if n > 1:
+            cu("Racha leyendo", f"{n} días seguidos", f"leyendo algo cada día, hasta el {_fecha(fin)}")
+        mes = Counter()
+        for d, _, n in lect:
+            mes[(d.year, d.month)] += n
+        (y, mm), n = mes.most_common(1)[0]
+        cu("Tu mes más lector", f"{_n(n)} capítulos", f"en {MESES[mm - 1]} de {y}")
+        hora = Counter()
+        for d, _, n in lect:
+            hora[d.hour] += n
+        h = hora.most_common(1)[0][0]
+        cu("Tu hora de leer", f"{h:02d}:00", "la hora a la que más capítulos marcas")
+    todo = [b for b in propios + bloques if b and b["datos"] and any((d[1] if isinstance(d, (list, tuple)) else 1) for d in b["datos"])]
+    for b in todo:  # lo destacado: sale en «Todo» (columna Manga)
+        b["dest"] = b["id"] in ("al_mas", "mg_gen", "mg_aut")
+    # cada año: los que terminaste y, con el historial, lo que leíste (para el resumen del año)
+    anios = {}
+    for i in sorted(hechos, key=lambda i: -L[i]["r"]):
+        if L[i].get("fin"):
+            a = anios.setdefault(str(L[i]["fin"]), {"terminados": 0, "caps": 0, "top": []})
+            a["terminados"] += 1
+            a["caps"] += L[i]["p"]
+            if len(a["top"]) < 5:
+                a["top"].append({"k": f(i).get("titulo") or "?", "v": f"{L[i]['r']:g}" if L[i]["r"] else ""})
+    for y in sorted({str(d.year) for d, _, _ in lect}):
+        ly = [x for x in lect if str(x[0].year) == y]
+        a = anios.setdefault(y, {"terminados": 0, "caps": 0, "top": []})
+        cap = Counter()
+        for _, i, n in ly:
+            cap[i] += n
+        meses = [0] * 12
+        for d, _, n in ly:
+            meses[d.month - 1] += n
+        ca = Counter()
+        for i, n in cap.items():
+            for au in {x[0] for x in aus(i)}:
+                ca[au] += n
+        nicho = min((i for i in cap if f(i).get("pop")), key=lambda i: f(i)["pop"], default=None)
+        a.update(caps_h=sum(cap.values()), horas=round(sum(cap.values()) * 5 / 60), dias=len({d.date() for d, _, _ in ly}),
+                 racha=_racha({d.date() for d, _, _ in ly})[0], meses=meses,
+                 lectura=[dict(it(i, ""), n=n) for i, n in cap.most_common(5)],
+                 autor={"k": nom_aut.get(ca.most_common(1)[0][0]) or "?", "n": ca.most_common(1)[0][1]} if ca else None,
+                 nicho=dict(it(nicho, ""), pop=f(nicho)["pop"]) if nicho else None)
+    return {"resumen": res, "propios": [b for b in todo if not b["id"].startswith("mg_")],
+            "bloques": [b for b in todo if b["id"].startswith("mg_")], "manga": True, "anios": anios, "curiosidades": cur}
 
 
 def _saga(col):
@@ -1532,35 +1801,98 @@ def calcular(progress=print, _cat=None):
 
     # ---------- actividad (todo) ----------
     reglas = (rules().get("estadisticas") or {})
-    reales, fiables = _episodios_reales(series, lambda s: (A(s).get("rt") if es_anime(s) else S(s).get("rt")) or D(s).get("dur")
-                               or (RT_ANIME if es_anime(s) else RT_SERIE),
-                               set(reglas.get("tandas_reales") or []), set(reglas.get("tandas_falsas") or []))
+    dur_s = lambda s: (A(s).get("rt") if es_anime(s) else S(s).get("rt")) or D(s).get("dur") or (RT_ANIME if es_anime(s) else RT_SERIE)  # noqa: E731
+    reales, fiables = _episodios_reales(series, dur_s, set(reglas.get("tandas_reales") or []), set(reglas.get("tandas_falsas") or []))
     semana = [[0] * 24 for _ in range(7)]
     for _, _, _, d in fiables:  # las horas de las tandas repartidas son inventadas
         semana[d.weekday()][d.hour] += 1
     anio_mes = defaultdict(lambda: [0] * 12)
+    mes_p, mes_e = defaultdict(lambda: [0] * 12), defaultdict(lambda: [0] * 12)  # por separado: pelis y episodios
     for _, d, _ in diario:
         anio_mes[d[:4]][int(d[5:7]) - 1] += 1
+        mes_p[d[:4]][int(d[5:7]) - 1] += 1
     for _, _, _, d in reales:
         anio_mes[str(d.year)][d.month - 1] += 1
+        mes_e[str(d.year)][d.month - 1] += 1
     pelis_anio = defaultdict(list)
     for f, d, rw in diario:
-        pelis_anio[d[:4]].append((d, f["t"], f["y"], f.get("r"), rw))
-    eps_anio = defaultdict(Counter)
+        pelis_anio[d[:4]].append((d, f["t"], f["y"], f.get("r"), rw, f.get("tm")))
+    eps_anio, ser_anio, min_anio, dias_anio = defaultdict(Counter), defaultdict(dict), Counter(), defaultdict(set)
     for s, _, _, d in reales:
         eps_anio[str(d.year)][s["t"]] += 1
+        ser_anio[str(d.year)][s["t"]] = s
+        min_anio[str(d.year)] += dur_s(s)
+        dias_anio[str(d.year)].add(d.date())
+    hora_anio, wd_anio, dia_n, dia_p = defaultdict(Counter), defaultdict(Counter), defaultdict(Counter), defaultdict(Counter)
+    for _, _, _, d in fiables:  # la hora, solo de lo marcado al momento (las tandas repartidas tienen horas inventadas)
+        hora_anio[str(d.year)][d.hour] += 1
+    for _, _, _, d in reales:
+        wd_anio[str(d.year)][d.weekday()] += 1
+        dia_n[str(d.year)][d.date().isoformat()] += 1
+    for f, d, rw in diario:
+        dias_anio[d[:4]].add(datetime.strptime(d, "%Y-%m-%d").date())
+        wd_anio[d[:4]][datetime.strptime(d, "%Y-%m-%d").weekday()] += 1
+        dia_n[d[:4]][d] += 1
+        dia_p[d[:4]][d] += 1
     anios, vistos_antes = {}, set()
     for y in sorted(set(pelis_anio) | set(eps_anio)):
-        pa, ea = sorted(pelis_anio.get(y, [])), eps_anio.get(y, Counter())
+        pa, ea = sorted(pelis_anio.get(y, []), key=lambda p: p[:3]), eps_anio.get(y, Counter())
         mejor = max((p for p in pa if p[3]), key=lambda p: p[3], default=None)
         nuevas = [t for t in ea if t not in vistos_antes]
         vistos_antes |= set(ea)
+        # resumen del año: horas, géneros, lo mejor puntuado, anime frente a series y días con algo visto
+        Pt = lambda t: P({"tmdb": t}) if t else {}  # noqa: E731
+        minutos = min_anio[y] + sum(Pt(p[5]).get("rt") or 0 for p in pa)
+        gen = Counter(GENEROS.get(g, g) for p in {p[1]: p for p in pa}.values() for g in Pt(p[5]).get("g") or [])
+        gen.update(g for x in ser_anio[y].values() for g in D(x).get("g") or [] if g not in ("Anime",))
+        mejores, vistas_y = [], set()
+        for p in sorted((p for p in pa if p[3]), key=lambda p: -p[3]):
+            if p[1] not in vistas_y:
+                vistas_y.add(p[1])
+                mejores.append({"k": f"{p[1]} ({p[2]})" if p[2] else p[1], "v": f"{p[3]:g}★", **({"_i": "p" + str(p[5])} if p[5] else {})})
+        ep_anime = sum(n for t, n in ea.items() if es_anime(ser_anio[y][t]))
+        dias = dias_anio.get(y) or set()
+        racha = _racha(dias)[0] if dias else 0
+        unicas = list({p[1]: p for p in pa}.values())
+        dirs = Counter(x for p in unicas for x in Pt(p[5]).get("dir") or [])
+        cast = Counter(x for p in unicas for x in (Pt(p[5]).get("cast") or [])[:5])
+        dec = Counter(f"{int(p[2]) // 10 * 10}" for p in unicas if str(p[2] or "").isdigit() and int(p[2]) > 1900)
+        larga = max(unicas, key=lambda p: Pt(p[5]).get("rt") or 0, default=None)
+        top_dia = dia_n[y].most_common(1)
+        al_id = lambda x: (b.get("anime") or {}).get(str(x["id"]))  # noqa: E731
         anios[y] = {"pelis": len(pa), "episodios": sum(ea.values()), "series": len(ea), "series_nuevas": len(nuevas),
-                    "top_series": [{"k": k, "n": v} for k, v in ea.most_common(5)],
+                    "pelis_nuevas": sum(1 for p in pa if not p[4]), "revisionadas": sum(1 for p in pa if p[4]),
+                    "directores": [{"k": k, "n": v} for k, v in dirs.most_common(3) if v > 1],
+                    "actores": [{"k": k, "n": v} for k, v in cast.most_common(3) if v > 1],
+                    "decada": dec.most_common(1)[0] if dec else None,
+                    "larga": {"k": larga[1], "v": Pt(larga[5])["rt"], **({"_i": "p" + str(larga[5])} if larga[5] else {})}
+                    if larga and Pt(larga[5]).get("rt") else None,
+                    "hora": hora_anio[y].most_common(1)[0][0] if hora_anio[y] else None,
+                    "dia_semana": wd_anio[y].most_common(1)[0][0] if wd_anio[y] else None,
+                    "top_dia": {"d": top_dia[0][0], "n": top_dia[0][1], "p": dia_p[y][top_dia[0][0]],
+                                "e": top_dia[0][1] - dia_p[y][top_dia[0][0]]} if top_dia and top_dia[0][1] > 1 else None,
+                    "horas": round(minutos / 60), "dias": len(dias), "racha": racha,
+                    "ep_anime": ep_anime, "ep_series": sum(ea.values()) - ep_anime,
+                    "generos": [{"k": k, "n": v} for k, v in gen.most_common(6)], "mejores": mejores[:5],
+                    "top_series": [{"k": k, "n": v, "_i": "n" + str(al_id(ser_anio[y][k])) if al_id(ser_anio[y][k]) else "s" + str(ser_anio[y][k]["id"])}
+                                   for k, v in ea.most_common(5)],
                     "mejor_peli": f"{mejor[1]} ({mejor[2]}) · {mejor[3]:g}★" if mejor else None,
                     "primera": f"{pa[0][1]} ({pa[0][0][8:10]}/{pa[0][0][5:7]})" if pa else None,
                     "ultima": f"{pa[-1][1]} ({pa[-1][0][8:10]}/{pa[-1][0][5:7]})" if pa else None,
-                    "meses": anio_mes.get(y, [0] * 12)}
+                    "meses": anio_mes.get(y, [0] * 12), "meses_p": mes_p.get(y, [0] * 12), "meses_e": mes_e.get(y, [0] * 12)}
+
+    if not _cat:  # carteles y caras para el resumen del año a pantalla completa (todas las fotos de una vez)
+        fot = {"pelis": {"bloques": [{"id": "dir", "datos": [x for a in anios.values() for x in a["directores"]]},
+                                     {"id": "cast", "datos": [x for a in anios.values() for x in a["actores"]]}]},
+               "x": {"bloques": [{"id": "x", "datos": [x for a in anios.values() for x in a["mejores"] + a["top_series"] + [a["larga"]] if x]}]}}
+        try:
+            _fotos(fot, out_sagas=None, vistas=vistas, P=P, progress=lambda *x: None, b=b, al_peli=al_peli)
+        except Exception:
+            pass
+    for a in anios.values():  # sin foto: fuera la clave interna
+        for x in a["mejores"] + a["top_series"] + [a["larga"]]:
+            if x:
+                x.pop("_i", None)
 
     # ---------- curiosidades (tarjetas: t = qué, v = dato, d = detalle, c = tipo) ----------
     cur = []
@@ -1779,6 +2111,15 @@ def calcular(progress=print, _cat=None):
         pon(web, "series.anime", W.get(web, {}).get("anime"), ["", "anime"])
     for k, de in (("todo", None), ("anime", ["", "anime"]), ("pelis", ["anime", "pelis"])):
         pon("al", k, W.get("al", {}).get(k), de)
+    if "al" in final and env("ANILIST_USER"):  # tu manga: solo se lee (la lista la lleva tu app de manga)
+        try:
+            from . import anilist
+            mg = _manga(anilist.manga(env("ANILIST_USER"), progress) or {}, b.get("al") or {})
+        except Exception:
+            mg = None
+        if mg:
+            mg.update(comunes=[], de=None)
+            final["al"]["manga"] = mg
     out["webs"] = final
     out.pop("sagas_web", None)  # ya va en cada vista de su web
     out["cats"] = {k: {"tipos": {t: cats[k]["tipos"][t] for t in ts if t in cats[k]["tipos"]},

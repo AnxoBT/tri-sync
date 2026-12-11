@@ -105,7 +105,7 @@ def _partes_serie(show, ents, med):
     return out
 
 
-def _deseado_serie(show, partes):
+def _deseado_serie(show, partes, med=None):
     """Entradas que debería tener AniList para esta serie de Dixmax."""
     nota = round(show["rating10"] * 10) if show.get("rating10") else None
     out = []
@@ -113,6 +113,12 @@ def _deseado_serie(show, partes):
         prog = len(vistos)
         if prog and n and show["status"] == "finished":
             prog = n  # Dixmax la da por terminada: los recuentos de episodios a veces difieren en 1-2 (recaps, dobles)
+        # vas al día en Dixmax (no te queda ningún episodio por ver) en un anime en emisión: también en AniList, aunque
+        # TMDB cuente distinto (en One Piece deja un especial fuera de la numeración y va un episodio por detrás)
+        emit = ((med or {}).get(str(al)) or {}).get("emitidos")
+        if (prog and i == len(partes) - 1 and show["status"] == "watching" and "_pend" in show and show["_pend"] is None
+                and emit and 0 < emit - prog <= 3):
+            prog = emit
         if prog and n and prog >= n:
             st = "COMPLETED"
         elif prog:
@@ -181,6 +187,10 @@ def diferencias(dx, progress=print):
     def add(item, des, enlaces, aviso=""):
         lineas, entradas = [], []
         for d in des:
+            e = cur.get(d["mediaId"]) or {}
+            # en emisión, AniList 1-2 episodios por delante: los recuentos de Dixmax a veces se saltan uno (no se baja)
+            if d["status"] == e.get("status") == "CURRENT" and 0 < (e.get("progress") or 0) - d["progress"] <= 2:
+                d = dict(d, progress=e["progress"])
             c = _cambios(d, cur.get(d["mediaId"]))
             if d.get("favorito") and d["mediaId"] not in favs:
                 c.append("♥ favorito")
@@ -208,7 +218,7 @@ def diferencias(dx, progress=print):
         vistos = sum(1 for e in s["episodes"] if e["season"] > 0)
         if s["status"] == "finished" and all(n for _, _, n in partes) and vistos != total:
             aviso = f"⚠ revisa: en {'Serializd' if sin else 'Dixmax'} hay {vistos} episodios y AniList cuenta {total}"
-        des = _deseado_serie(s, partes)
+        des = _deseado_serie(s, partes, med)
         if s.get("nota_entera"):  # Serializd solo da notas enteras: 8.5 en AniList y 8 en Serializd ya cuadran
             for d in des:
                 ya = (cur.get(d["mediaId"]) or {}).get("score")

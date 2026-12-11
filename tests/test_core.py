@@ -696,5 +696,79 @@ class Demo(unittest.TestCase):
         self.assertIn(f"DATA_DIR={d.resolve() / 'exports'}", env)  # nunca las Descargas de verdad
 
 
+class Manga(unittest.TestCase):
+    def test_vista_manga(self):
+        from core.estadisticas import _manga
+        m = {"lista": {"1": {"st": "COMPLETED", "p": 100, "vol": 10, "r": 9, "fin": 2026, "f": "2026-01-01"},
+                       "2": {"st": "PLANNING", "p": 0, "vol": 0, "r": 0, "fin": None, "f": None},
+                       "3": {"st": "CURRENT", "p": 20, "vol": 2, "r": 0, "fin": None, "f": None}},
+             "fichas": {"1": {"titulo": "Uno", "g": ["Drama"], "tags": ["Seinen"], "autores": [[7, "Autora", "Story & Art"]],
+                              "anime": [50], "pais": "JP", "formato": "MANGA", "media": 80},
+                        "2": {"titulo": "Dos", "g": ["Action"], "anime": [[51, "SPECIAL", 100]], "pais": "KR", "formato": "MANGA"},
+                        "3": {"titulo": "Tres", "g": ["Drama"], "anime": [[52, "TV", 9000], [53, "SPECIAL", 300]], "pais": "JP", "formato": "MANGA"}},
+             "favs": ["1"]}
+        v = _manga(m, {"50": {"st": "COMPLETED"}, "51": {"st": "COMPLETED"}})
+        r = {x["t"]: x["v"] for x in v["resumen"]}
+        self.assertEqual((r["Leídos"], r["Leyendo"], r["Pendientes"], r["Favoritos"], r["Capítulos"]), ("1", "1", "1", "1", "120"))
+        b = {x["id"]: x for x in v["bloques"]}
+        self.assertEqual(b["mg_gen"]["datos"][0]["k"], "Drama")
+        self.assertEqual(b["mg_aut"]["datos"][0]["u"], "https://anilist.co/staff/7")
+        self.assertEqual([x["k"] for x in b["mg_ambos"]["datos"]], ["Uno"])  # leído y anime visto
+        self.assertEqual([x["k"] for x in b["mg_pend"]["datos"]], ["Dos"])  # pendiente con el anime ya visto
+        self.assertEqual([x["k"] for x in b["mg_sin"]["datos"]], ["Tres"])  # leyendo, su anime sin ver
+        cur = {x["t"]: x for x in v["curiosidades"]}
+        self.assertEqual(cur["Tu manga más largo"]["v"], "Uno")
+        self.assertEqual(cur["Tu mangaka"]["v"], "Autora")
+        self.assertNotIn("Fuera de Japón", cur)  # todo lo leído es japonés
+        self.assertIsNone(_manga({}, {}))
+        m["fichas"]["3"]["anime"] = [[53, "SPECIAL", 300]]  # un especial que casi nadie ha visto no cuenta como «su anime»
+        self.assertNotIn("mg_sin", {x["id"] for x in _manga(m, {"50": {"st": "COMPLETED"}})["bloques"]})
+
+    def test_historial_y_que_sigue(self):
+        from datetime import datetime
+        from core.estadisticas import _manga
+        t = lambda d, h=20: int(datetime(2026, 3, d, h).timestamp())  # noqa: E731
+        m = {"lista": {"1": {"st": "CURRENT", "p": 30, "vol": 0, "r": 9, "fin": None, "f": "2026-03-01"},
+                       "2": {"st": "COMPLETED", "p": 10, "vol": 0, "r": 8, "fin": 2026, "f": "2026-03-04"},
+                       "4": {"st": "PLANNING", "p": 0, "vol": 0, "r": 0, "fin": None, "f": None},
+                       "5": {"st": "PLANNING", "p": 0, "vol": 0, "r": 0, "fin": None, "f": None}},
+             "fichas": {"1": {"titulo": "Uno", "caps": 40, "g": ["Drama"], "autores": [[7, "Autora", "Story"]], "rel": [[2, "SEQUEL", "Dos"]], "anio": 2000},
+                        "2": {"titulo": "Dos", "caps": 10, "g": ["Drama"], "autores": [[7, "Autora", "Story"]], "rel": [[1, "PREQUEL", "Uno"]], "anio": 2005},
+                        "4": {"titulo": "Cuatro", "media": 70, "g": ["Comedy"]},
+                        "5": {"titulo": "Cinco", "media": 75, "g": ["Drama"], "autores": [[7, "Autora", "Art"]]}},
+             # actividad: de golpe 1-500 (importado: no cuenta), luego capítulos sueltos y en tandas
+             "hist": [[1, t(1), "read chapter", "1 - 10", 1], [2, t(2), "read chapter", "20", 1], [3, t(3), "read chapter", "21 - 30", 1],
+                      [4, t(3, 23), "read chapter", "1 - 5", 2], [5, t(4), "completed", None, 2], [6, t(5), "read chapter", "1 - 500", 9]],
+             "favs": []}
+        v = _manga(m, {})
+        b = {x["id"]: x for x in v["bloques"]}
+        self.assertEqual(b["mg_falta"]["datos"][0]["v"], "quedan 10")
+        self.assertEqual([x["k"] for x in b["mg_sig"]["datos"]], ["Cinco", "Cuatro"])  # de su autora y su género primero
+        self.assertEqual(b["mg_sagas"]["datos"][0]["k"], "Uno")
+        self.assertEqual(b["mg_sagas"]["datos"][0]["v"], "2 de 2")
+        a = v["anios"]["2026"]
+        self.assertEqual(a["caps_h"], 10 + 10 + 10 + 5 + 5)  # 1-10, 11-20, 21-30, 1-5 y al terminar 6-10; el 1-500 no
+        self.assertEqual((a["dias"], a["racha"]), (4, 4))
+        self.assertEqual(a["meses"][2], 40)
+        self.assertEqual(a["autor"]["k"], "Autora")
+        cur = {x["t"]: x["v"] for x in v["curiosidades"]}
+        self.assertEqual(cur["Tu mayor maratón leyendo"], "15 capítulos")
+        self.assertEqual(cur["Racha leyendo"], "4 días seguidos")
+
+
+class AlDia(unittest.TestCase):
+    def test_al_dia_en_emision(self):
+        """Al día en Dixmax en un anime en emisión: AniList con los episodios emitidos, aunque TMDB cuente uno menos."""
+        from core.anime import _deseado_serie
+        eps = [{"season": 1, "episode": i, "date": "2026-09-27T20:00:00Z"} for i in range(1, 1180)]
+        show = {"status": "watching", "_pend": None, "episodes": eps}
+        med = {"21": {"emitidos": 1180}}
+        self.assertEqual(_deseado_serie(show, [(21, eps, None)], med)[0]["progress"], 1180)
+        show["_pend"] = 1180  # te queda uno por ver: no se toca
+        self.assertEqual(_deseado_serie(show, [(21, eps, None)], med)[0]["progress"], 1179)
+        del show["_pend"]  # sin saber si vas al día (sin Dixmax en directo): tampoco
+        self.assertEqual(_deseado_serie(show, [(21, eps, None)], med)[0]["progress"], 1179)
+
+
 if __name__ == "__main__":
     unittest.main()

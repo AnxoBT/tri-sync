@@ -135,7 +135,14 @@
   .stsel button { border:0; background:none; color:var(--muted); padding:7px 16px; border-radius:7px; position:relative; }
   .stsel button.on { background:var(--panel2); color:var(--text); box-shadow:inset 0 -2px 0 var(--c); }
   .tres { display:grid; grid-template-columns:repeat(var(--n, 3), minmax(0,1fr)); gap:12px; margin-bottom:12px; }
-  .tres .col { display:flex; flex-direction:column; gap:12px; min-width:0; }
+  .tres.n4 { grid-template-columns:repeat(2, minmax(0,1fr)); }  /* cuatro tipos (con el manga): 2 × 2, sin apretar los nombres */
+  /* las columnas comparten filas (subgrid): la cabecera y cada tarjeta, a la misma altura en todas */
+  .tres .col { display:grid; grid-template-rows:subgrid; grid-row:span var(--f, 4); gap:12px; min-width:0; }
+  .tres .col > .chart { display:flex; flex-direction:column; }
+  .tres .col > .chart > .hbars { flex:1 1 auto; align-content:space-evenly; }
+  .tres .col > .chart > ol.mini { flex:1 1 auto; display:flex; flex-direction:column; justify-content:space-evenly; }
+  .tres .col > .chart > .vbars { flex:1 1 auto; height:auto; min-height:140px; }
+  @media (max-width:900px) { .tres .col { grid-template-rows:none; grid-row:auto; } }
   .colhead { display:flex; align-items:baseline; gap:10px; padding:8px 2px 2px; border-bottom:2px solid var(--c); cursor:pointer; }
   .colhead b { font-size:16px; } .colhead span { color:var(--muted); font-size:12.5px; } .colhead a { margin-left:auto; font-size:12px; }
   .grid3 { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; grid-auto-flow:dense; }
@@ -165,7 +172,7 @@
   .grid3 .a2 { grid-column:span 2; } .grid3 .a3 { grid-column:1 / -1; }
   .grid3.g4 { grid-template-columns:repeat(4, minmax(0,1fr)); }
   @media (max-width:1100px) { .grid3.g4 { grid-template-columns:repeat(2, minmax(0,1fr)); } }
-  @media (max-width:900px) { .tres, .grid3, .grid3.g2 { grid-template-columns:1fr; } .grid3 .a2, .grid3 .a3 { grid-column:auto; } }
+  @media (max-width:900px) { .tres, .tres.n4, .grid3, .grid3.g2 { grid-template-columns:1fr; } .grid3 .a2, .grid3 .a3 { grid-column:auto; } }
   @media (max-width:700px) { .grid3.g4 { grid-template-columns:1fr; } }
   .chart { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:14px; min-width:0; }
   .chart h4 { margin:0; font-size:14px; } .chart .nota { color:var(--muted); font-size:12px; }
@@ -246,6 +253,69 @@
   .codigoWifi b { display:block; font-size:22px; letter-spacing:.06em; font-family:ui-monospace, Consolas, monospace; }
   .seg2 { display:inline-flex; gap:4px; background:var(--bg); border:1px solid var(--line); border-radius:10px; padding:3px; }
   .seg2 button { border:0; background:none; color:var(--muted); padding:7px 14px; } .seg2 button.on { background:var(--panel2); color:var(--text); }
+  .wr { position:fixed; inset:0; z-index:40; display:none; background:rgba(0,0,0,.94); align-items:center; justify-content:center; }
+  .wr.on { display:flex; }
+  .wrs { position:relative; width:min(440px,100vw); height:min(840px,100dvh); border-radius:20px; overflow:hidden; color:#fff; background:#0b0d12;
+    cursor:pointer; user-select:none; -webkit-user-select:none; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+  @media (max-width:500px) { .wrs { border-radius:0; } }
+  .wrbg { position:absolute; inset:-40px; background-size:cover; background-position:center; filter:blur(30px) saturate(1.4); opacity:.42; transform:scale(1.15); }
+  /* manchas de color con degradado (sin filter:blur, que en el móvil es muy pesado) */
+  .blob { position:absolute; width:110%; aspect-ratio:1; border-radius:50%; background:radial-gradient(circle, var(--c) 0%, transparent 62%); opacity:.6; animation:flota 14s ease-in-out infinite alternate; will-change:transform; }
+  .blob.b1 { top:-45%; left:-50%; } .blob.b2 { bottom:-45%; right:-50%; animation-duration:17s; animation-delay:-5s; } .blob.b3 { top:38%; left:20%; width:70%; opacity:.4; animation-duration:11s; }
+  @keyframes flota { 0% { transform:translate(0,0) scale(1); } 50% { transform:translate(12%,8%) scale(1.15); } 100% { transform:translate(-8%,14%) scale(.92); } }
+  .grano { position:absolute; inset:0; opacity:.14; mix-blend-mode:overlay; pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .wrbar { position:absolute; top:10px; left:10px; right:10px; display:flex; gap:4px; z-index:3; }
+  .wrbar i { flex:1; height:3px; background:rgba(255,255,255,.28); border-radius:2px; overflow:hidden; }
+  .wrbar i b { display:block; height:100%; width:0; background:#fff; }
+  .wrbar i.ya b { width:100%; } .wrbar i.ahora b { animation:wrp 7.5s linear forwards; }
+  .wrs.pausa .wrbar i.ahora b, .wrs.pausa .blob { animation-play-state:paused; }
+  @keyframes wrp { to { width:100%; } }
+  .wrtop { position:absolute; top:22px; left:16px; z-index:3; font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; opacity:.75; }
+  .wrx { position:absolute; top:16px; right:8px; z-index:4; background:none; border:0; color:#fff; font-size:24px; padding:4px 10px; opacity:.85; }
+  .wrc { position:absolute; inset:0; z-index:2; padding:62px 26px 34px; display:flex; flex-direction:column; justify-content:safe center; gap:13px; }
+  .wrc > * { animation:wrin .7s cubic-bezier(.2,.8,.2,1) both; }
+  .wrc > :nth-child(2) { animation-delay:.12s; } .wrc > :nth-child(3) { animation-delay:.24s; } .wrc > :nth-child(4) { animation-delay:.36s; }
+  .wrc > :nth-child(5) { animation-delay:.48s; } .wrc > :nth-child(n+6) { animation-delay:.6s; }
+  @keyframes wrin { from { opacity:0; transform:translateY(22px); filter:blur(6px); } }
+  .wrc .k { font-size:13px; opacity:.85; text-transform:uppercase; letter-spacing:.12em; font-weight:700; }
+  .wrc .n { font-size:min(104px,26vw); font-weight:900; line-height:.92; letter-spacing:-.04em; font-variant-numeric:tabular-nums;
+    background:linear-gradient(180deg,#fff 30%,rgba(255,255,255,.72)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .wrc .t { font-size:31px; font-weight:850; line-height:1.08; letter-spacing:-.02em; }
+  .wrc .t.xl { font-size:min(54px,13vw); }
+  .wrc .s { font-size:17px; opacity:.92; line-height:1.45; } .wrc .s b { font-weight:800; }
+  .wrc .chip2 { align-self:flex-start; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.25); border-radius:99px; padding:6px 13px; font-size:13px; font-weight:600; }
+  .chips2 { display:flex; flex-wrap:wrap; gap:8px; }
+  .wrc ol { margin:0; padding:0; list-style:none; display:grid; grid-template-columns:minmax(0,1fr); gap:7px; }
+  .wrc ol li { display:flex; gap:10px; align-items:center; min-width:0; font-size:16px; background:rgba(0,0,0,.2); border-radius:12px; padding:6px 10px; }
+  .wrc ol li em { font-style:normal; font-weight:900; opacity:.55; width:18px; text-align:center; flex:none; }
+  .wrc ol li span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .wrc ol li b { flex:none; font-weight:800; }
+  .wrc ol li img, .wrc ol li .ph { width:28px; height:42px; border-radius:6px; object-fit:cover; flex:none; background:rgba(255,255,255,.12); }
+  .wrc ol.caras li img, .wrc ol.caras li .ph { width:40px; height:40px; border-radius:50%; }
+  .poster { display:flex; justify-content:center; }
+  .poster img { width:min(36%,150px); aspect-ratio:2/3; object-fit:cover; border-radius:14px; box-shadow:0 24px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.15);
+    transform:rotate(-3deg); animation:pop .9s cubic-bezier(.2,1.4,.3,1) both .15s; }
+  .poster.gr img { width:min(55%,220px); }
+  @keyframes pop { from { transform:rotate(-12deg) scale(.6); opacity:0; } }
+  .wrm { display:flex; align-items:flex-end; gap:5px; height:112px; }
+  .wrmt { font-size:15px; font-weight:700; margin-top:6px; } .wrmt b { font-size:20px; font-weight:900; margin-left:4px; }
+  .wrm em { font-style:normal; font-size:11px; font-weight:800; min-height:13px; }
+  .wrm div { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:6px; height:100%; font-size:11px; opacity:.85; }
+  .wrm i { width:100%; height:var(--h); border-radius:6px 6px 3px 3px; background:rgba(255,255,255,.35); transform-origin:bottom; animation:crece .9s cubic-bezier(.2,.8,.2,1) both; }
+  .wrm i { opacity:.55; } .wrm div.max i { opacity:1; } .wrm div.max { opacity:1; font-weight:800; }
+  @keyframes crece { from { transform:scaleY(0); } }
+  .aro { width:min(62%,230px); align-self:center; }
+  .aro circle { fill:none; stroke-width:12; } .aro .fondo { stroke:rgba(255,255,255,.18); }
+  .aro .valor { stroke:#fff; stroke-linecap:round; transition:stroke-dasharray 1.2s cubic-bezier(.2,.8,.2,1); }
+  .aro text { fill:#fff; font-size:22px; font-weight:900; }
+  .collage { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; transform:rotate(-2deg); margin:0 8%; }
+  .collage img { width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:7px; box-shadow:0 8px 20px rgba(0,0,0,.45); }
+  .wrg { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .wrg div { background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.1); border-radius:12px; padding:7px 11px; font-size:12px; opacity:.95; }
+  .wrg b { display:block; font-size:21px; font-weight:900; letter-spacing:-.02em; }
+  .wrfirma { font-size:11px; letter-spacing:.14em; text-transform:uppercase; opacity:.6; text-align:center; }
+  @media (prefers-reduced-motion:reduce) { .wrc > *, .poster img, .wrm i, .blob { animation:none !important; } }
   .guia { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; place-items:center; z-index:30; padding:16px; }
   .guia.on { display:grid; }
   .gcaja { background:var(--panel); border:1px solid var(--line); border-radius:16px; width:min(440px,100%); padding:26px 22px 16px; text-align:center; position:relative; }
@@ -345,6 +415,8 @@
 <div id="vCfg" class="wrap hidden">
   <div class="idioma"><div><b>Idioma</b><div class="h">La app en español o en inglés.</div></div>
     <div class="seg2 no-i18n"><button id="lEs" onclick="cambiarIdioma('es')">Español</button><button id="lEn" onclick="cambiarIdioma('en')">English</button></div></div>
+  <div class="idioma"><div><b>Revisar al abrir</b><div class="h">Al abrir la app hace sola una revisión rápida si la última tiene más de 2 horas: lo que hayas cambiado en una web (una nota en Dixmax…) sale listo para pasarlo a las demás con Aplicar. Nunca aplica nada sola.</div></div>
+    <div class="seg2"><button id="arSi" onclick="autoRev(true)">Sí</button><button id="arNo" onclick="autoRev(false)">No</button></div></div>
   <h3 class="sttit">Tus aplicaciones</h3>
   <p class="nota" style="color:var(--muted);margin:-4px 0 12px">Conecta solo las que uses, en cualquier combinación. Dixmax es la única que lleva pelis, series y anime: si la tienes, todo se compara con ella. Sin Dixmax, AniList se cruza con Serializd (series de anime) y con Letterboxd (pelis de anime); Letterboxd y Serializd no tienen nada en común (pelis frente a series). Con una sola app ya tienes estadísticas.</p>
   <div class="appsg" id="appsG"></div>
@@ -377,6 +449,8 @@
   <button onclick="ejecutar(true)">Simular</button>
   <button class="danger" onclick="ejecutar(false)">Aplicar</button>
 </div></div>
+
+<div class="wr" id="wr" onclick="if(event.target===this)wrCerrar()"><div class="wrs" id="wrs"></div></div>
 
 <div class="guia" id="nov"><div class="gcaja no-i18n"><div class="gico">✨</div><h2 id="novT"></h2>
   <div class="novl" id="novL"></div><button class="pri" id="novOk" onclick="cerrarNov()"></button></div></div>
@@ -749,12 +823,12 @@ function cambiaWeb(w) {
 }
 const CATS = {todas: 'Todas', real: 'Imagen real', animacion: 'Animación', anime: 'Anime'};
 const WEB_NOM = {dx: 'Dixmax', lb: 'Letterboxd', sz: 'Serializd', al: 'AniList'};
-const nomTipo = t => WEB === 'al' && t === 'anime' ? 'Series' : TIPO[t][0];  // en AniList todo es anime: Películas y Series
+const nomTipo = t => t === 'manga' ? 'Manga' : WEB === 'al' && t === 'anime' ? 'Series' : TIPO[t][0];  // en AniList todo es anime: Películas y Series
 function pintaWeb() {
   const s = ST, W = s.webs || {};
   const webs = Object.keys(WEB_NOM).filter(w => W[w]);
   if (!W[WEB]) WEB = webs[0];
-  const tiposW = ['todo', 'pelis', 'series', 'anime'].filter(t => W[WEB][t]);
+  const tiposW = ['todo', 'pelis', 'series', 'anime', 'manga'].filter(t => W[WEB][t]);
   if (!tiposW.includes(WTIPO)) WTIPO = tiposW[0];
   // categorías: todas, imagen real, animación, anime (las que tenga esta web para este tipo)
   const catsW = Object.keys(CATS).filter(k => W[WEB][k === 'todas' ? WTIPO : WTIPO + '.' + k]);
@@ -764,6 +838,7 @@ function pintaWeb() {
   const de = X.de, src = de ? (de[0] ? (s.cats[de[0]] || {}) : s) : null;
   WV = de && de[0] ? {tipo: de[1], mapa: (src.mapa || {})[de[1]], paises_url: (src.paises_url || {})[de[1]]} : null;
   VISTA = MAPA_TIPO = de ? de[1] : WEB === 'al' ? 'anime' : 'todo';  // AniList: su mapa, el del anime
+  if (X.manga) VISTA = MAPA_TIPO = 'anime';
   // lo común, con el color, las fotos y los enlaces de esta web (sin «saga entera» en Dixmax ni Serializd)
   // los enlaces, a la página de esta web (si no la tiene en esta web, sin enlace: nunca a otra web)
   // todo enlaza a su página en esta web (títulos, géneros, personas, estudios…); si esta web no la tiene, sin enlace
@@ -781,16 +856,19 @@ function pintaWeb() {
     (catsW.length > 1 ? `<div class="chips durs cats">` + catsW.map(k => `<span class="chip ${k === WCAT ? 'on' : ''}" onclick="WCAT='${k}';pintaStats()">${k === 'todas' ? 'Todas' : CATS[k]}<b>${esc((W[WEB][k === 'todas' ? WTIPO : WTIPO + '.' + k].resumen[0] || {}).v || '')}</b></span>`).join('') + '</div>' : '');
   h += `<div class="stiles">` + X.resumen.map(x => `<div class="stile ${c}"><div class="v">${esc(x.v)}</div><div class="t">${esc(x.t)}</div></div>`).join('') + '</div>';
   const B = de ? Object.fromEntries(((src.tipos || {})[de[1]] || {bloques: []}).bloques.filter(Boolean).map(b => [b.id, b])) : {};
-  if (X.comunes.includes('_todo')) {
+  if (X.manga) {
+    h += htmlManga(X, deWeb);
+  } else if (X.comunes.includes('_todo')) {
     // «Todo»: como en la vista por tipo (mapa, sagas y curiosidades), con tus datos de esta web debajo del mapa
     h += `<div class="grid3">` + tarjeta('¿De dónde es lo que ves?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA,
       `<div class="chips" id="mapaTipos"></div><div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 3) + '</div>';
     // lo más destacado de cada tipo que hay en esta web, en columnas (igual que «Todo» por tipo)
     const cols = tiposW.filter(t => t !== 'todo').map(t => {
       const Y = W[WEB][t], d = Y.de, sc = d && d[0] ? (s.cats[d[0]] || {}) : s;
+      if (Y.manga) return [t, Y, Y.propios.concat(Y.bloques).filter(b => b.dest)];  // el manga: lo suyo
       return [t, Y, (((sc.tipos || {})[d ? d[1] : t] || {}).bloques || []).filter(b => b && b.dest && !(b.pw && !b.pw[WEB]))];
     }).filter(([, , bs]) => bs.length);
-    if (cols.length) h += `<h3 class="sttit">Lo más visto de cada tipo</h3><div class="tres" style="--n:${cols.length}">` + cols.map(([t, Y, bs]) =>
+    if (cols.length) h += `<h3 class="sttit">Lo más visto de cada tipo</h3><div class="tres${cols.length === 4 ? ' n4' : ''}" style="--n:${cols.length};--f:${1 + Math.max(...cols.map(c => c[2].length))}">` + cols.map(([t, Y, bs]) =>
       `<div class="col"><div class="colhead" style="--c:var(--${c})" onclick="WTIPO='${t}';WCAT='todas';pintaStats()"><b>${nomTipo(t)}</b>` +
       `<span>${esc((Y.resumen[0] || {}).v || '')}</span><a>ver todo →</a></div>` +
       bs.map(b => bloque(Object.assign(deWeb(b), {nota: ''}), 1)).join('') + '</div>').join('') + '</div>';
@@ -811,7 +889,7 @@ function pintaWeb() {
   }
   $('stCuerpo').innerHTML = h;
   indice();
-  pintaMapaChips(); pintaMapa();
+  if (!X.manga) { pintaMapaChips(); pintaMapa(); }
 }
 // «Ir a»: una fila con las secciones de lo que se ve, para saltar a cada una (se queda arriba al bajar)
 function indice() {
@@ -901,15 +979,39 @@ function llenaFilas() {
 }
 let _llenaT = null;
 window.addEventListener('resize', () => { clearTimeout(_llenaT); _llenaT = setTimeout(llenaFilas, 150); });
+// Manga (AniList): solo se lee tu lista; tus datos, qué lees, quién lo hace y el cruce con tu anime (sin mapa)
+const MANGA = () => ((ST && ST.webs || {}).al || {}).manga;
+function htmlManga(X, pinta) {
+  let h = `<h3 class="sttit">Tus datos en AniList</h3><div class="grid3">` +
+    ORDEN_W.map(k => X.propios.find(b => b.id.endsWith(k))).filter(Boolean).map(b => bloque(pinta(b), b.id.endsWith('_anio') ? 2 : 1)).join('') + '</div>';
+  const gente = ['_vmas', '_vmenos'].map(k => X.propios.find(b => b.id.endsWith(k))).filter(Boolean);
+  if (gente.length) h += `<h3 class="sttit">Frente a la gente</h3>` + rejilla(gente, b => bloque(pinta(b), 1));
+  [['Qué lees', ['mg_tipo', 'mg_gen', 'mg_tags', 'mg_estado', 'mg_dec', 'mg_favgen']], ['Quién lo hace', ['mg_aut', 'mg_autnota']], ['Qué sigue', ['mg_falta', 'mg_sig', 'mg_sagas']],
+   ['Popularidad', ['mg_nicho', 'mg_masivas']], ['Manga y anime', ['mg_ambos', 'mg_pend', 'mg_sin']], ['Cuándo lees', ['mg_anio_h']]].forEach(([t, ids]) => {
+    const bs = ids.map(i => X.bloques.find(b => b.id === i)).filter(Boolean);
+    if (bs.length) h += `<h3 class="sttit">${t}</h3>` + rejilla(bs, b => bloque(pinta(b), b.ancho));
+  });
+  if ((X.curiosidades || []).length) h += curiosidades(X.curiosidades);
+  return h;
+}
 function pintaStats() {
   SAGAS_V.length = 0;  // las sagas de lo que se pinta ahora
   requestAnimationFrame(llenaFilas);
   const s = ST;
   $('stModo').innerHTML = ['tipo', 'web'].map(m => `<span class="chip ${m === MODO ? 'on' : ''}" onclick="cambiaModo('${m}')">${m === 'tipo' ? 'Por tipo' : 'Por web'}</span>`).join('');
   if (MODO === 'web' && s.webs) return pintaWeb();
-  if (!tipoOn(VISTA)) VISTA = MAPA_TIPO = 'todo';
+  if (VISTA === 'manga' && !MANGA() || VISTA !== 'manga' && !tipoOn(VISTA)) VISTA = MAPA_TIPO = 'todo';
   $('stSel').innerHTML = TIPOS().map(([k, [t, c]]) =>
-    `<button class="${k === VISTA ? 'on' : ''}" style="--c:var(--${c})" onclick="VISTA='${k}';MAPA_TIPO='${k}';pintaStats()">${t}</button>`).join('');
+    `<button class="${k === VISTA ? 'on' : ''}" style="--c:var(--${c})" onclick="VISTA='${k}';MAPA_TIPO='${k}';pintaStats()">${t}</button>`).join('') +
+    (MANGA() ? `<button class="${VISTA === 'manga' ? 'on' : ''}" style="--c:var(--al)" onclick="VISTA='manga';pintaStats()">Manga</button>` : '');
+  if (VISTA === 'manga') {  // tu manga de AniList (es lo único que lo tiene)
+    const X = MANGA();
+    $('stCuerpo').innerHTML = `<div class="stiles">` + X.resumen.map(x => `<div class="stile al"><div class="v">${esc(x.v)}</div><div class="t">${esc(x.t)}</div></div>`).join('') + '</div>' +
+      htmlManga(X, b => Object.assign({}, b, {c: 'al'})) +
+      `<div class="avisos"><div>Con los datos de la revisión del ${esc(s.calculado)} · <a href="#" onclick="recalcular();return false">recalcular</a></div></div>`;
+    indice();
+    return;
+  }
   if (!catsTipo(VISTA).includes(TCAT)) TCAT = 'todas';
   const T = VISTA === 'todo' ? null : variante() ? variante().tipo : s.tipos[VISTA], c = TIPO[VISTA][1];
   const tiles = (xs, col) => `<div class="stiles">` + xs.map(x => `<div class="stile ${x.c || col}"><div class="v">${esc(x.v)}</div><div class="t">${esc(x.t)}</div></div>`).join('') + '</div>';
@@ -917,19 +1019,23 @@ function pintaStats() {
   if (!T) {
     h += tiles(s.resumen);
     // tres columnas temáticas: lo más destacado de cada tipo (en el móvil, debajo del mapa y de «Tu año»)
-    const on = ['pelis', 'series', 'anime'].filter(tipoOn);
-    let cols = `<div class="tres" style="--n:${on.length}">` + on.map(k => {
+    const on = ['pelis', 'series', 'anime'].filter(tipoOn), mg = MANGA();
+    const colMg = mg ? `<div class="col"><div class="colhead" style="--c:var(--al)" onclick="VISTA='manga';pintaStats()"><b>Manga</b>` +
+      `<span>${esc(mg.resumen[0].v)} · ${esc((mg.resumen.find(x => x.t === 'Capítulos') || {}).v || '')} caps</span><a>ver todo →</a></div>` +
+      mg.propios.concat(mg.bloques).filter(b => b.dest).map(b => bloque(Object.assign({}, b, {nota: '', c: 'al'}), 1)).join('') + '</div>' : '';
+    const filas = 1 + Math.max(mg ? mg.propios.concat(mg.bloques).filter(b => b.dest).length : 0, ...on.map(k => s.tipos[k].bloques.filter(b => b.dest).length));
+    let cols = `<div class="tres${on.length + (mg ? 1 : 0) === 4 ? ' n4' : ''}" style="--n:${on.length + (mg ? 1 : 0)};--f:${filas}">` + on.map(k => {
       const t = s.tipos[k], [nom, col] = TIPO[k];
       return `<div class="col"><div class="colhead" style="--c:var(--${col})" onclick="VISTA='${k}';MAPA_TIPO='${k}';pintaStats()">
-          <b>${nom}</b><span>${esc(t.resumen[0].v)} · ${esc((t.resumen.find(x => x.t === 'Horas') || {}).v || '')} h</span><a>ver todo →</a></div>` +
+          <b>${nom}</b><span>${esc(t.resumen[0].v)}${(t.resumen.find(x => x.t === 'Horas') || {}).v ? ` · ${esc(t.resumen.find(x => x.t === 'Horas').v)} h` : ''}</span><a>ver todo →</a></div>` +
         // sin subtítulo: así las tres columnas quedan alineadas (la explicación está en la pestaña de cada tipo)
         t.bloques.filter(b => b.dest).map(b => bloque(Object.assign({}, b, {nota: ''}), 1)).join('') + '</div>';
-    }).join('') + '</div>';
+    }).join('') + colMg + '</div>';
     const mapa = `<div class="grid3">` + tarjeta('¿De dónde es lo que ves?', 'países de producción (las coproducciones cuentan en cada uno) · ' + AYUDA_MAPA,
       `<div class="chips" id="mapaTipos"></div><div class="chips" id="mapaEst"></div><div id="mapaBox"></div>`, 3) + '</div>';
     let g3 = `<h3 class="sttit">Cuándo lo ves</h3><div class="grid3">`;
     const anios = Object.keys(s.anios || {});
-    if (anios.length) g3 += tarjeta('Tu año', '', `<div class="chips" id="anioChips"></div><div id="anioBox"></div>`, 3);
+    if (anios.length) g3 += tarjeta('Resumen del año', 'lo que viste cada año: horas, lo que más, tus mejores notas y tus géneros', `<div class="chips" id="anioChips"></div><div id="anioBox"></div>`, 3);
     g3 += tarjeta('¿Cuándo ves series y anime?', 'episodios por día y hora en que los marcaste (sin los marcados de golpe)', calor(s.semana), 3) + '</div>';
     // mismo orden en el PC y en el móvil: de dónde es, lo más visto de cada tipo, sagas, cuándo y curiosidades
     const sf = [s.sagas].filter(Boolean);
@@ -1075,14 +1181,159 @@ function pintaAnio() {
   $('anioChips').innerHTML = anios.map(y => `<span class="chip ${y === ANIO ? 'on' : ''}" onclick="ANIO='${y}';pintaAnio()">${y}</span>`).join('');
   const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], mx = Math.max(1, ...a.meses);
   const dato = (v, t, c) => `<div class="stile ${c}"><div class="v" style="font-size:22px">${v}</div><div class="t">${t}</div></div>`;
-  $('anioBox').innerHTML = `<div class="stiles cuatro" style="margin:12px 0">` + dato(nfmt(a.pelis), 'películas', 'lb') + dato(nfmt(a.episodios), 'episodios', 'sz') +
+  $('anioBox').innerHTML = `<button class="pri" style="margin-top:12px" onclick="wrapped('${ANIO}')">▶ <span>Ver tu resumen</span></button>` +
+    `<div class="stiles cuatro" style="margin:12px 0">` + dato(nfmt(a.pelis), 'películas', 'lb') + dato(nfmt(a.episodios), 'episodios', 'sz') +
     dato(a.series, 'series y animes', 'sz') + dato(a.series_nuevas, 'empezadas este año', 'sz') + '</div>' +
+    (a.horas != null ? `<div class="stiles cuatro" style="margin:0 0 12px">` + dato(nfmt(a.horas), 'horas', 'dx') + dato(nfmt(a.dias), 'días con algo visto', 'dx') +
+      dato(a.racha, a.racha === 1 ? 'día seguido' : 'días seguidos (racha)', 'dx') + dato(nfmt(a.ep_anime), 'episodios de anime', 'al') + '</div>' : '') +
     `<div class="anio2"><div><div class="nota">Películas y episodios por mes</div><div class="vbars" style="height:110px">` +
     a.meses.map((v, i) => `<div class="b" data-tip="${meses[i]} ${ANIO}: ${v}"><i style="height:${100 * v / mx}%;background:var(--dx)"></i></div>`).join('') +
     `</div><div class="vlab">${meses.map(m => `<span>${m}</span>`).join('')}</div></div><div>` +
     (a.top_series.length ? `<div class="nota">Lo que más viste</div><div class="hbars">` + a.top_series.map(x => `<div class="r"><span>${esc(x.k)}</span><i style="width:${100 * x.n / a.top_series[0].n}%;background:var(--sz)"></i><span>${x.n}</span></div>`).join('') + '</div>' : '') +
-    `<p class="nota" style="margin-top:10px">${a.mejor_peli ? `⭐ Mejor nota del año: <b>${esc(a.mejor_peli)}</b><br>` : ''}${a.primera ? `▶ Primera peli: ${esc(a.primera)}<br>⏹ Última: ${esc(a.ultima)}` : ''}</p></div></div>`;
+    `<p class="nota" style="margin-top:10px">${a.mejor_peli ? `⭐ Mejor nota del año: <b>${esc(a.mejor_peli)}</b><br>` : ''}${a.primera ? `▶ Primera peli: ${esc(a.primera)}<br>⏹ Última: ${esc(a.ultima)}` : ''}</p></div></div>` +
+    ((a.generos || []).length || (a.mejores || []).length ? `<div class="anio2" style="margin-top:12px">` +
+      `<div>${(a.generos || []).length ? `<div class="nota">Tus géneros del año</div><div class="hbars">` + a.generos.map(x => `<div class="r"><span>${esc(x.k)}</span><i style="width:${100 * x.n / a.generos[0].n}%;background:var(--dx)"></i><span>${x.n}</span></div>`).join('') + '</div>' : ''}</div>` +
+      `<div>${(a.mejores || []).length ? `<div class="nota">Tus pelis mejor puntuadas del año</div><ol class="mini">` + a.mejores.map(x => `<li><span>${esc(x.k)}</span><b>${esc(x.v)}</b></li>`).join('') + '</ol>' : ''}</div></div>` : '');
 }
+
+// Tu año a pantalla completa, como historias: una cosa por pantalla; toca a la derecha para avanzar y a la izquierda
+// para volver (o flechas del teclado); mantén pulsado para pausar; Esc o ✕ para salir
+let WR = null;
+const DIAS_SEM = ['los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados', 'los domingos'];
+// fotos más grandes que las miniaturas de las tablas (TMDB, AniList y Dixmax tienen tamaños mayores)
+const fotoGrande = u => (u || '').replace('/w92/', '/w342/').replace('/w45/', '/w185/').replace('/cover/small/', '/cover/large/').replace('/img/c/100/', '/img/c/300/');
+function wrapped(y) {
+  const a = ST.anios[y], mg = ((MANGA() || {}).anios || {})[y], S = [];
+  const k = x => `<div class="k">${esc(x)}</div>`, tt = (x, xl) => `<div class="t${xl ? ' xl' : ''}">${esc(x)}</div>`;
+  const n = v => `<div class="n" data-n="${v}">${nfmt(v)}</div>`;
+  const sub = (...xs) => `<div class="s">${xs.map(x => typeof x === 'number' ? `<b>${nfmt(x)}</b>` : `<span>${esc(x)}</span>`).join(' ')}</div>`;
+  // si no hay versión grande (algunas portadas antiguas de AniList), la de la tabla; si tampoco, nada
+  const foto = (x, cls = '') => x && x.img ? `<img${cls} src="${esc(fotoGrande(x.img))}" data-o="${esc(x.img)}" alt="" onerror="if(this.dataset.o&&this.src!==this.dataset.o)this.src=this.dataset.o;else this.style.visibility='hidden'">` : '<i class="ph"></i>';
+  const ol = (xs, caras) => `<ol${caras ? ' class="caras"' : ''}>` + xs.map((x, i) => `<li><em>${i + 1}</em>${xs.some(z => z.img) ? foto(x) : ''}<span>${esc(x.k)}</span>` +
+    `${x.v || x.n ? `<b>${esc(String(x.v || nfmt(x.n)))}</b>` : ''}</li>`).join('') + '</ol>';
+  const poster = (x, gr) => x && x.img ? `<div class="poster${gr ? ' gr' : ''}">${foto(x)}</div>` : '';
+  // cada pantalla: colores de sus manchas (webs) y, si tiene, la foto difuminada de fondo
+  const add = (cs, html, bg) => S.push({cs, html, bg: bg && bg.img ? fotoGrande(bg.img) : null});
+  const fecha = d => { const [yy, mm, dd] = d.split('-'); return `${+dd} de ${MESES_ES[mm - 1]} de ${yy}`; };
+
+  add(['dx', 'al', 'sz'], k('Tri-Sync') + `<div class="n" style="font-size:min(130px,32vw)">${esc(y)}</div>` + tt('Tu año en pelis, series y anime') + sub('Toca para avanzar'));
+  if (a.horas) {
+    const anillos = Math.round(a.horas * 60 / 683);  // la trilogía de El Señor de los Anillos (versión extendida): 683 min
+    add(['dx', 'lb'], k('Este año has visto') + n(a.horas) + tt('horas') + sub('Son', Math.round(a.horas / 24), 'días enteros delante de la pantalla.') +
+      (anillos > 1 ? sub('Como ver', anillos, 'veces la trilogía de El Señor de los Anillos en versión extendida.') : ''));
+  }
+  if (a.dias) add(['sz', 'dx'], k('Días con algo visto') + n(a.dias) + sub('De 365.', a.racha > 1 ? 'Tu racha más larga:' : '', a.racha > 1 ? a.racha : '', a.racha > 1 ? 'días seguidos.' : '') +
+    (a.top_dia ? sub('Tu día más intenso:', fecha(a.top_dia.d) + ':', ...(a.top_dia.p ? [a.top_dia.p, a.top_dia.p === 1 ? 'peli' : 'pelis'] : []), ...(a.top_dia.p && a.top_dia.e ? ['y'] : []), ...(a.top_dia.e ? [a.top_dia.e, a.top_dia.e === 1 ? 'episodio.' : 'episodios.'] : [])) : ''));
+  if (a.dia_semana != null || a.hora != null) add(['al', 'sz'], k('Tu momento') + (a.dia_semana != null ? tt(DIAS_SEM[a.dia_semana], true) : '') +
+    (a.hora != null ? sub('Sobre todo hacia las', `${String(a.hora).padStart(2, '0')}:00`) : '') + sub('Es cuando más pelis y episodios marcas.'));
+  // mes a mes: pelis y episodios por separado (cada gráfica con su escala) y el mes más fuerte de cada uno
+  if (a.meses_p && (Math.max(...a.meses_p) || Math.max(...a.meses_e) || mg && mg.meses && Math.max(...mg.meses))) {
+    const ini = ['E', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    const graf = (xs, nom, c) => {
+      const m = Math.max(...xs);
+      if (!m) return '';
+      return `<div class="wrmt"><span>${esc(nom)}</span> <b>${nfmt(xs.reduce((s_, v) => s_ + v, 0))}</b></div><div class="wrm">` +
+        xs.map((v, i) => `<div class="${v === m ? 'max' : ''}"><em>${v === m ? nfmt(v) : ''}</em><i style="--h:${Math.max(3, 100 * v / m)}%;background:var(--${c});animation-delay:${0.25 + i * 0.05}s"></i>${ini[i]}</div>`).join('') + '</div>' +
+        sub('Su mes más fuerte:', MESES_ES[xs.indexOf(m)] + ',', 'con', m, nom.toLowerCase() + '.');
+    };
+    add(['lb', 'sz'], k('Tu año mes a mes') + graf(a.meses_p, 'Películas', 'lb') + graf(a.meses_e, 'Episodios', 'sz') +
+      (mg && mg.meses ? graf(mg.meses, 'Capítulos de manga', 'al') : ''));
+  }
+  if (a.pelis) add(['lb', 'dx'], k('Películas') + n(a.pelis) + (a.revisionadas ? sub(a.pelis_nuevas, 'por primera vez y', a.revisionadas, 'que volviste a ver.') : '') +
+    (a.primera ? sub('La primera:', a.primera) + sub('La última:', a.ultima) : '') + (a.decada ? `<div class="chip2"><span>Tu década favorita:</span> <b>${esc(+a.decada[0] < 2000 ? "los " + a.decada[0].slice(2) : a.decada[0] + 's')}</b></div>` : ''));
+  if ((a.mejores || []).length) add(['lb', 'sz'], k('Tus pelis mejor puntuadas') + poster(a.mejores[0]) + ol(a.mejores), a.mejores[0]);
+  if ((a.directores || []).length || (a.actores || []).length) add(['dx', 'lb'], ((a.directores || []).length ? k('Tus directores del año') + ol(a.directores.map(x => Object.assign({}, x, {v: nfmt(x.n) + ' pelis'})), true) : '') +
+    ((a.actores || []).length ? k('Las caras que más viste') + ol(a.actores.map(x => Object.assign({}, x, {v: nfmt(x.n) + ' pelis'})), true) : ''));
+  if (a.larga) add(['lb', 'al'], k('La más larga') + poster(a.larga, true) + tt(a.larga.k) + sub(a.larga.v, 'minutos de una tacada.'), a.larga);
+  if (a.episodios) add(['sz', 'al'], k('Episodios') + n(a.episodios) + sub('De', a.series, 'series y animes.') + (a.series_nuevas ? sub(a.series_nuevas, 'empezadas este año.') : ''));
+  if ((a.top_series || []).length) add(['sz', 'dx'], k('Lo que más viste') + poster(a.top_series[0]) + ol(a.top_series.map(x => Object.assign({}, x, {v: nfmt(x.n) + ' eps'}))), a.top_series[0]);
+  if (a.ep_anime) {
+    const pct = Math.round(100 * a.ep_anime / Math.max(1, a.episodios));
+    add(['al', 'sz'], k('Anime') + `<svg class="aro" viewBox="0 0 120 120"><circle class="fondo" cx="60" cy="60" r="50"/><circle class="valor" cx="60" cy="60" r="50" transform="rotate(-90 60 60)" pathLength="100" stroke-dasharray="0 100" data-p="${pct}"/>` +
+      `<text x="60" y="68" text-anchor="middle">${pct} %</text></svg>` + sub(a.ep_anime, 'de tus episodios fueron de anime.'));
+  }
+  // manga: con el historial de AniList, lo que leíste ese año; sin él, los que terminaste
+  if (mg && mg.caps_h) {
+    // los terminados cuentan sus capítulos aunque los pasaras a la lista de golpe; lo marcado día a día va aparte
+    const caps = Math.max(mg.caps || 0, mg.caps_h);
+    add(['al', 'lb'], k('Manga') + n(mg.terminados || caps) + tt(mg.terminados ? (mg.terminados === 1 ? 'manga terminado' : 'mangas terminados') : 'capítulos leídos') +
+      (mg.terminados ? sub(caps, 'capítulos: unas', Math.round(caps * 5 / 60), 'horas leyendo.') : sub('Unas', Math.round(caps * 5 / 60), 'horas leyendo.')) +
+      sub('Marcaste capítulos en', mg.dias, 'días.') + (mg.racha > 1 ? sub('Tu racha leyendo:', mg.racha, 'días seguidos.') : ''));
+    if (mg.lectura.length) add(['al', 'dx'], k('Lo que más leíste') + poster(mg.lectura[0]) + ol(mg.lectura.map(x => Object.assign({}, x, {v: nfmt(x.n) + ' caps'}))), mg.lectura[0]);
+    if (mg.autor || mg.nicho) add(['lb', 'al'], (mg.autor ? k('Tu mangaka del año') + tt(mg.autor.k, true) + sub(mg.autor.n, 'capítulos suyos.') : '') +
+      (mg.nicho ? k('Tu joya oculta') + poster(mg.nicho) + tt(mg.nicho.k) + sub('Solo', mg.nicho.pop, 'personas lo tienen en AniList.') : ''), mg.nicho);
+  } else if (mg && mg.terminados) add(['al', 'lb'], k('Manga') + n(mg.terminados) + tt(mg.terminados === 1 ? 'manga terminado' : 'mangas terminados') +
+    (mg.caps ? sub(mg.caps, 'capítulos.') : '') + (mg.top.length ? ol(mg.top) : ''));
+  if ((a.generos || []).length) add(['dx', 'al'], k('Tu género del año') + tt(a.generos[0].k, true) + ol(a.generos.slice(1, 5)));
+  // tu perfil del año: lo que más te define
+  const perfil = [];
+  if (a.episodios && a.ep_anime / a.episodios > 0.6) perfil.push(['Otaku de corazón', 'El anime manda en tu año.']);
+  if (a.top_dia && a.top_dia.n >= 15) perfil.push(['Rey del maratón', 'Hay días en los que no hay quien te pare.']);
+  if (a.pelis >= 100) perfil.push(['Cinéfilo empedernido', 'Más de cien pelis en un año.']);
+  if (a.racha >= 30) perfil.push(['Constante', 'Un mes seguido o más sin fallar ni un día.']);
+  if ((a.generos || []).length >= 5 && a.generos[4].n >= a.generos[0].n / 3) perfil.push(['Ecléctico', 'De todo un poco: ningún género te encasilla.']);
+  if (perfil.length) add(['al', 'dx', 'lb'], k('Tu perfil del año') + tt(perfil[0][0], true) + sub(perfil[0][1]) +
+    (perfil.length > 1 ? `<div class="chips2">` + perfil.slice(1).map(p => `<div class="chip2">${esc(p[0])}</div>`).join('') + '</div>' : ''));
+  // el póster final: carteles de lo mejor del año y las cifras
+  const fotos = [...(a.mejores || []), ...(a.top_series || [])].filter(x => x.img).slice(0, 8);
+  add(['dx', 'al', 'sz'], (fotos.length >= 4 ? `<div class="collage">` + fotos.slice(0, 4).map(x => foto(x)).join('') + '</div>' : '') +
+    `<div class="t">Tu ${esc(y)}</div><div class="wrg">` + [[a.horas, 'horas'], [a.pelis, 'películas'], [a.episodios, 'episodios'], [a.dias, 'días con algo visto'],
+    [a.racha, 'días seguidos (racha)'], [mg ? mg.terminados : 0, 'mangas terminados']].filter(([v]) => v).map(([v, t_]) => `<div><b>${nfmt(v)}</b><span>${esc(t_)}</span></div>`).join('') + '</div>' +
+    `<div class="chips2">` + ((a.generos || [])[0] ? `<div class="chip2">${esc(a.generos[0].k)}</div>` : '') + (perfil[0] ? `<div class="chip2">${esc(perfil[0][0])}</div>` : '') + '</div>' + `<div class="wrfirma">Tri-Sync · ${esc(y)}</div>`);
+  WR = {S, i: 0, t: null, y};
+  $('wr').classList.add('on');
+  document.body.style.overflow = 'hidden';
+  wrPinta();
+}
+function wrPinta() {
+  const {S, i, y} = WR, x = S[i], el = $('wrs');
+  el.classList.remove('pausa');
+  el.innerHTML = (x.bg ? `<div class="wrbg" style="background-image:url('${esc(x.bg)}')"></div>` : '') +
+    x.cs.map((c, j) => `<div class="blob b${j + 1}" style="--c:var(--${c})"></div>`).join('') + '<div class="grano"></div>' +
+    `<div class="wrbar">${S.map((_, j) => `<i class="${j < i ? 'ya' : j === i ? 'ahora' : ''}"><b></b></i>`).join('')}</div>` +
+    `<div class="wrtop">${esc(y)}</div><button class="wrx" onclick="event.stopPropagation();wrCerrar()" aria-label="Cerrar">✕</button><div class="wrc">${x.html}</div>`;
+  // las cifras grandes suben desde cero; el aro se llena
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.querySelectorAll('.n[data-n]').forEach(e => {
+    const fin = +e.dataset.n;
+    if (quieto || !fin) return;
+    const t0 = performance.now();
+    const paso = t => { const p = Math.min(1, (t - t0) / 1100); e.textContent = nfmt(Math.round(fin * (1 - Math.pow(1 - p, 3)))); if (p < 1 && el.contains(e)) requestAnimationFrame(paso); };
+    requestAnimationFrame(paso);
+  });
+  el.querySelectorAll('.aro .valor').forEach(c => setTimeout(() => c.setAttribute('stroke-dasharray', `${c.dataset.p} 100`), quieto ? 0 : 300));
+  clearTimeout(WR.t);
+  WR.t = setTimeout(() => wrPaso(1), 7500);
+}
+function wrPaso(d) {
+  if (!WR) return;
+  const i = WR.i + d;
+  if (i >= WR.S.length) { clearTimeout(WR.t); return; }  // la última se queda hasta que la cierres
+  WR.i = Math.max(0, i);
+  wrPinta();
+}
+// botón atrás del móvil (MainActivity): cierra lo que esté abierto encima (resumen del año, novedades); true = ya hecho
+function atrasApp() {
+  if (WR) { wrCerrar(); return true; }
+  if ($('nov').classList.contains('on')) { cerrarNov(); return true; }
+  return false;
+}
+function wrCerrar() { if (WR) clearTimeout(WR.t); WR = null; $('wr').classList.remove('on'); $('wrs').innerHTML = ''; document.body.style.overflow = ''; }  // vacío: se paran sus animaciones
+(() => {
+  const el = $('wrs');
+  let t0 = 0, pausa = null;
+  el.addEventListener('pointerdown', () => { t0 = Date.now(); pausa = setTimeout(() => { if (WR) { clearTimeout(WR.t); el.classList.add('pausa'); } }, 250); });
+  el.addEventListener('pointerup', e => {
+    clearTimeout(pausa);
+    if (!WR || e.target.closest('.wrx')) return;
+    if (el.classList.contains('pausa')) { el.classList.remove('pausa'); WR.t = setTimeout(() => wrPaso(1), 3500); return; }  // soltar: sigue
+    if (Date.now() - t0 < 400) wrPaso(e.clientX - el.getBoundingClientRect().left < el.offsetWidth / 3 ? -1 : 1);
+  });
+  document.addEventListener('keydown', e => {
+    if (!WR) return;
+    if (e.key === 'Escape') wrCerrar(); else if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); wrPaso(1); } else if (e.key === 'ArrowLeft') wrPaso(-1);
+  });
+})();
 
 async function pintaMapa() {
   MUNDO = MUNDO || await (await fetch('/mundo.json')).json();
@@ -1459,7 +1710,15 @@ async function probar() {
   $('probar').innerHTML = Object.entries(r).map(([k, v]) => `<p><b>${k}</b>: <span class="${!v.ok ? 'bad' : v.aviso ? 'warn' : 'ok'}">${esc(v.texto)}</span></p>`).join('');
 }
 
-estado().then(e => { if (e.trabajo && e.trabajo.activo) revisar(); });
+// revisión rápida al abrir (si la última es de hace más de 2 horas): lo cambiado en una web sale listo para aplicar
+const AUTO_REV = () => localStorage.getItem('autoRev') !== '0';
+function autoRev(on) { localStorage.setItem('autoRev', on ? '1' : '0'); $('arSi').classList.toggle('on', on); $('arNo').classList.toggle('on', !on); }
+autoRev(AUTO_REV());
+const horasDesde = c => { const m = (c || '').match(/^(\d+)\/(\d+)\/(\d+) (\d+):(\d+)/); return m ? (Date.now() - new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5])) / 36e5 : Infinity; };
+estado().then(e => {
+  if (e.trabajo && e.trabajo.activo) revisar();
+  else if (AUTO_REV() && e.calculado && horasDesde(e.calculado) > 2 && Object.values(e.apps || {}).some(Boolean)) revisar('rapida');
+});
 // Tri-Sync se apaga solo al cerrar esta pestaña (el servidor espera unos segundos por si es una recarga)
 const PESTANA = Math.random().toString(36).slice(2);
 function latido() {

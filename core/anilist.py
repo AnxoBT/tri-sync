@@ -80,23 +80,127 @@ def medios(ids, progress=print):
     c = cache_json(MEDIA_CACHE, {})
     ahora = time.time()
     faltan = [i for i in set(ids) if str(i) not in c or
-              c[str(i)].get("estado") == "RELEASING" and ahora - c[str(i)].get("t", 0) > 7 * 86400 or
+              c[str(i)].get("estado") == "RELEASING" and ahora - c[str(i)].get("t", 0) > 86400 or
               c[str(i)].get("estado") == "NOT_YET_RELEASED" and ahora - c[str(i)].get("t", 0) > 86400]
     if faltan:
         progress(f"AniList: leyendo {len(faltan)} animes (solo la primera vez)…")
     q = """query($ids:[Int]){ Page(perPage:50){ media(id_in:$ids, type:ANIME){
-          id format episodes status startDate{year month day} title{romaji} } } }"""
+          id format episodes status startDate{year month day} title{romaji} nextAiringEpisode{episode} } } }"""
     for i in range(0, len(faltan), 50):
         for m in gql(q, {"ids": faltan[i:i + 50]}, con_token=False)["Page"]["media"]:
             s = m["startDate"] or {}
             c[str(m["id"])] = {"formato": m["format"], "eps": m["episodes"], "estado": m["status"],
                                "inicio": [s.get("year") or 9999, s.get("month") or 12, s.get("day") or 31],
-                               "titulo": m["title"]["romaji"], "t": int(ahora)}
+                               "titulo": m["title"]["romaji"], "t": int(ahora),
+                               # en emisión: cuántos episodios han salido ya (para «vas al día»)
+                               "emitidos": m["nextAiringEpisode"]["episode"] - 1 if m.get("nextAiringEpisode") else None}
         if i and i % 500 == 0:
             progress(f"AniList: {i}/{len(faltan)}")
     if faltan:
         save_cache(MEDIA_CACHE, c)
     return c
+
+
+MANGA_CACHE = "anilist_manga.json"
+
+
+def manga(usuario, progress=print):
+    """Tu lista de manga, SOLO PARA LEER (estadísticas): nunca se escribe en ella. Con la ficha de cada manga (géneros,
+    etiquetas, autores, anime que lo adapta…) y tus favoritos. Sin red: lo último que se leyó.
+    {"lista": {id: {st, p, vol, r, f}}, "fichas": {id: {...}}, "favs": [ids]}"""
+    c = cache_json(MANGA_CACHE, {})
+    try:
+        q = """query($u:String){ MediaListCollection(userName:$u, type:MANGA){ lists{ entries{
+              mediaId status progress progressVolumes score(format:POINT_10_DECIMAL)
+              startedAt{year month day} completedAt{year month day} } } } }"""
+        d = gql(q, {"u": usuario})  # con tu permiso (si lo hay): así salen también las entradas privadas
+        lista = {}
+        for l in d["MediaListCollection"]["lists"]:
+            for e in l["entries"]:
+                f = e.get("completedAt") or {}
+                if not f.get("year"):
+                    f = e.get("startedAt") or {}
+                lista[str(e["mediaId"])] = {"st": e["status"], "p": e.get("progress") or 0, "vol": e.get("progressVolumes") or 0,
+                                            "r": e.get("score") or 0, "fin": (e.get("completedAt") or {}).get("year"),
+                                            "f": "%04d-%02d-%02d" % (f["year"], f.get("month") or 1, f.get("day") or 1) if f.get("year") else None}
+        favs = []
+        if env("ANILIST_TOKEN"):
+            pag = 1
+            while True:
+                x = gql("query($p:Int){ Viewer{ favourites{ manga(page:$p, perPage:25){ pageInfo{hasNextPage} nodes{id} } } } }",
+                        {"p": pag})["Viewer"]["favourites"]["manga"]
+                favs += [str(n["id"]) for n in x["nodes"]]
+                if not x["pageInfo"]["hasNextPage"]:
+                    break
+                pag += 1
+        else:
+            favs = c.get("favs") or []
+    except Exception:
+        if not c.get("lista"):
+            return None
+        return c
+    fichas = c.get("fichas") or {}
+    ahora = time.time()
+    # antes sin formato ni popularidad del anime, o sin la popularidad del manga
+    viejas = lambda x: "pop" not in x or any(len(r) < 4 for r in x.get("rel", [[]])) or any(isinstance(a, int) for a in x.get("anime") or [])  # noqa: E731
+    faltan = [i for i in lista if i not in fichas or viejas(fichas[i]) or
+              fichas[i].get("estado") == "RELEASING" and ahora - fichas[i].get("t", 0) > 7 * 86400]
+    if faltan:
+        progress(f"AniList: leyendo {len(faltan)} mangas…")
+    q = """query($ids:[Int]){ Page(perPage:50){ media(id_in:$ids, type:MANGA){
+          id format status countryOfOrigin chapters volumes averageScore popularity genres startDate{year}
+          title{romaji english} coverImage{medium}
+          tags{name rank isMediaSpoiler}
+          staff(perPage:8, sort:RELEVANCE){ edges{ role node{ id name{full} } } }
+          relations{ edges{ relationType node{ id type format popularity title{romaji} } } } } } }"""
+    try:
+        for i in range(0, len(faltan), 50):
+            for m in gql(q, {"ids": [int(x) for x in faltan[i:i + 50]]}, con_token=False)["Page"]["media"]:
+                fichas[str(m["id"])] = {
+                    "t": int(ahora), "titulo": m["title"]["romaji"] or m["title"]["english"], "formato": m["format"],
+                    "estado": m["status"], "pais": m["countryOfOrigin"], "caps": m["chapters"], "vols": m["volumes"],
+                    "media": m["averageScore"], "pop": m["popularity"] or 0, "anio": (m["startDate"] or {}).get("year"), "img": (m["coverImage"] or {}).get("medium"),
+                    "g": m["genres"] or [],
+                    "tags": [x["name"] for x in m["tags"] or [] if not x["isMediaSpoiler"] and (x["rank"] or 0) >= 60][:8],
+                    "autores": [[e["node"]["id"], e["node"]["name"]["full"], e["role"]] for e in m["staff"]["edges"]
+                                if any(k in (e["role"] or "") for k in ("Story", "Art"))],
+                    # [id, formato, popularidad]: para no contar como «su anime» un corto o especial que casi nadie ha visto
+                    "anime": [[e["node"]["id"], e["node"]["format"], e["node"]["popularity"] or 0] for e in m["relations"]["edges"]
+                              if e["node"]["type"] == "ANIME" and e["relationType"] == "ADAPTATION"],
+                    # [id, relación, título, formato]: secuelas y precuelas (para las sagas)
+                    "rel": [[e["node"]["id"], e["relationType"], (e["node"]["title"] or {}).get("romaji"), e["node"]["format"]] for e in m["relations"]["edges"]
+                            if e["node"]["type"] == "MANGA" and e["relationType"] in SAGA_MANGA]}
+    except Exception:  # sin red a medias: con las fichas que haya
+        pass
+    c = {"lista": lista, "fichas": fichas, "favs": favs, "hist": _historial_manga(usuario, c.get("hist") or [], progress)}
+    save_cache(MANGA_CACHE, c)
+    return c
+
+
+SAGA_MANGA = ("SEQUEL", "PREQUEL")  # la historia principal: fuera spin-offs e historias sueltas
+
+
+def _historial_manga(usuario, antes, progress=print):
+    """Cada vez que marcaste capítulos en AniList (su actividad pública de listas de manga), para saber cuándo lees.
+    Solo pide lo nuevo: para en cuanto llega a lo que ya tenía. [[id, unix, estado, progreso, manga]], de más nuevo a más viejo.
+    Sin red (o con la actividad oculta): lo que hubiera."""
+    hasta = max((a[0] for a in antes), default=0)
+    nuevas = []
+    try:
+        uid = gql("query($n:String){ User(name:$n){ id } }", {"n": usuario}, con_token=False)["User"]["id"]
+        q = """query($u:Int,$p:Int){ Page(page:$p, perPage:50){ pageInfo{ hasNextPage } activities(userId:$u, type:MANGA_LIST, sort:ID_DESC){
+              ... on ListActivity { id createdAt status progress media{ id } } } } }"""
+        for pag in range(1, 201):
+            d = gql(q, {"u": uid, "p": pag}, con_token=False)["Page"]
+            xs = [a for a in d["activities"] if a and a.get("media")]
+            nuevas += [[a["id"], a["createdAt"], a["status"], a["progress"], a["media"]["id"]] for a in xs if a["id"] > hasta]
+            if not d["pageInfo"]["hasNextPage"] or any(a["id"] <= hasta for a in xs):
+                break
+            if pag % 10 == 0:
+                progress(f"AniList: historial de manga ({len(nuevas)} marcas)…")
+    except Exception:
+        pass
+    return sorted(nuevas + antes, key=lambda a: -a[0])
 
 
 def _fecha(f):

@@ -207,7 +207,11 @@ class MainActivity : Activity() {
 
     @Deprecated("Activity sin androidx: la API clásica basta")
     override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack() else super.onBackPressed()
+        // primero lo que esté abierto en la página (el resumen del año…); si no hay nada, la app pasa a segundo plano
+        // en vez de cerrarse: cerrarla dejaba el servidor de Python a medias y al volver se quedaba cargando
+        web.evaluateJavascript("typeof atrasApp === 'function' && atrasApp()") { r ->
+            if (r != "true") { if (web.canGoBack()) web.goBack() else moveTaskToBack(true) }
+        }
     }
 
     override fun onResume() {
